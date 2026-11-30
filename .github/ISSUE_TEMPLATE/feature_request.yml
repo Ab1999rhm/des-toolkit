@@ -1,0 +1,29 @@
+name: Feature Request
+description: Request a new distribution, test, or analysis tool
+title: "[FEATURE] "
+labels: ["enhancement"]
+body:
+  - type: input
+    id: group
+    attributes:
+      label: Your Group Number
+      placeholder: e.g. G4
+    validations:
+      required: true
+  - type: textarea
+    id: request
+    attributes:
+      label: What do you need?
+      description: Describe the feature and why your simulation needs it.
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - High (blocking my simulation)
+        - Medium (would help but I can work around it)
+        - Low (nice to have)
+    validations:
+      required: true

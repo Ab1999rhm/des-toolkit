@@ -1,0 +1,25 @@
+"""
+Output Analysis Module (Chapter 8)
+=====================================
+- Warm-up detection (Welch's method)
+- Batch means & confidence intervals
+- Paired t-tests for scenario comparison
+- Number-of-replications calculator
+- GEH statistic & correlation checks
+- Regression / response-surface search
+"""
+
+from .warmup import WarmupDetector
+from .confidence import BatchMeansCI
+from .hypothesis import PairedTTest, ReplicationsCalculator
+from .validation import GEHValidator
+from .optimization import ResponseSurface
+
+__all__ = [
+    "WarmupDetector",
+    "BatchMeansCI",
+    "PairedTTest",
+    "ReplicationsCalculator",
+    "GEHValidator",
+    "ResponseSurface",
+]

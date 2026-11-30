@@ -1,0 +1,50 @@
+name: Bug Report
+description: Something in the toolkit is broken or giving wrong results
+title: "[BUG] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please fill in as much detail as possible.
+  - type: input
+    id: group
+    attributes:
+      label: Your Group Number
+      placeholder: e.g. G2
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: Which module?
+      options:
+        - Distribution Fitting
+        - Time-Varying Arrivals
+        - Warm-up Detection
+        - Confidence Intervals
+        - Paired t-test
+        - Replications Calculator
+        - GEH Validation
+        - Response Surface
+        - Streamlit Dashboard
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What went wrong?
+      description: Describe the bug. Include error messages if any.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Paste the code or data that causes the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
