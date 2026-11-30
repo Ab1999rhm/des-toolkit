@@ -73,7 +73,12 @@ if run_btn:
         st.warning("Select at least one distribution to fit.", icon=":material/warning:")
         st.stop()
 
-    fitter = DistributionFitter(data, bins=bins)
+    try:
+        fitter = DistributionFitter(data, bins=bins)
+    except ValueError as e:
+        st.error(str(e), icon=":material/error:")
+        st.stop()
+
     results = {}
     with st.spinner("Fitting distributions..."):
         for d in dists_to_fit:
@@ -170,3 +175,7 @@ if run_btn:
         mime="text/csv",
         icon=":material/download:",
     )
+
+    with st.container(border=True):
+        st.subheader("Use in your Python simulator", anchor=False)
+        st.code(DistributionFitter.to_python_code(best, size=1000, seed=42), language="python")

@@ -75,6 +75,33 @@ class TimeVaryingArrivalRate:
             self.piecewise_rates()
         return self._rates.nlargest(top_n, "rate").reset_index(drop=True)
 
+    def generate_arrivals(self, seed: Optional[int] = None) -> np.ndarray:
+        """
+        Generate synthetic arrival timestamps over [0, horizon] using a
+        Non-Homogeneous Poisson Process (NHPP) via Lewis-Shedler thinning
+        against the estimated piecewise arrival rates.
+        """
+        if self._rates is None:
+            self.piecewise_rates()
+        rng = np.random.default_rng(seed)
+        lambda_max = float(self._rates["rate"].max())
+        if lambda_max <= 0:
+            return np.array([], dtype=float)
+
+        edges = np.linspace(0.0, self.horizon, self.n_intervals + 1)
+        rates = self._rates["rate"].values
+
+        generated = []
+        t = 0.0
+        while True:
+            t += rng.exponential(1.0 / lambda_max)
+            if t >= self.horizon:
+                break
+            idx = min(int(np.searchsorted(edges, t, side="right") - 1), self.n_intervals - 1)
+            if rng.uniform() <= rates[idx] / lambda_max:
+                generated.append(t)
+        return np.array(generated, dtype=float)
+
     def to_dict(self) -> dict:
         """Return rates as a dict keyed by interval index (for JSON export)."""
         if self._rates is None:

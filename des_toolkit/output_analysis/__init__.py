@@ -11,8 +11,8 @@ Output Analysis Module (Chapter 8)
 
 from .warmup import WarmupDetector
 from .confidence import BatchMeansCI, ReplicationCI
-from .hypothesis import PairedTTest, ReplicationsCalculator
-from .validation import GEHValidator
+from .hypothesis import PairedTTest, ReplicationsCalculator, MultiScenarioComparison
+from .validation import GEHValidator, KPIValidator
 from .optimization import ResponseSurface
 
 __all__ = [
@@ -21,6 +21,8 @@ __all__ = [
     "ReplicationCI",
     "PairedTTest",
     "ReplicationsCalculator",
+    "MultiScenarioComparison",
     "GEHValidator",
+    "KPIValidator",
     "ResponseSurface",
 ]

@@ -89,3 +89,24 @@ def test_response_surface():
     result = rs.fit_and_optimize()
     assert "n_servers" in result.optimal_inputs
     assert result.r_squared > 0.8
+
+
+def test_multi_scenario_comparison():
+    from des_toolkit.output_analysis import MultiScenarioComparison
+    rng = np.random.default_rng(11)
+    base = rng.normal(15.0, 1.0, 30)
+    s1 = base - 0.1
+    s2 = base - 3.0
+    cmp = MultiScenarioComparison({"Baseline": base, "Small": s1, "Large": s2})
+    tbl = cmp.summary_table()
+    assert len(tbl) == 3
+    assert bool(tbl.loc[tbl["Scenario"] == "Large", "Significant (Bonferroni)"].iloc[0]) is True
+
+
+def test_kpi_validator():
+    from des_toolkit.output_analysis import KPIValidator
+    rng = np.random.default_rng(12)
+    reps = rng.normal(14.0, 0.5, 30)
+    res = KPIValidator(reps, benchmark=14.0, tolerance_pct=10.0).compute()
+    assert res.within_tolerance is True
+    assert res.rel_error_pct < 5.0

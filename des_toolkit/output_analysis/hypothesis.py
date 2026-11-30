@@ -175,3 +175,68 @@ class ReplicationsCalculator:
         else:
             lines.append(f"  → Run {n - self.n0} more replications.")
         return "\n".join(lines)
+
+
+class MultiScenarioComparison:
+    """
+    Compare Baseline + 2 or more what-if scenarios simultaneously.
+    Computes 95% CIs for each scenario and paired t-tests vs. Baseline
+    with Bonferroni correction for multiple comparisons.
+
+    Usage
+    -----
+    >>> cmp = MultiScenarioComparison({
+    ...     "Baseline": base_reps,
+    ...     "FastTrack": ft_reps,
+    ...     "ExtraNurse": nurse_reps,
+    ... })
+    >>> df = cmp.summary_table()
+    """
+
+    def __init__(self, scenarios: dict, baseline_name: Optional[str] = None, confidence: float = 0.95):
+        if len(scenarios) < 2:
+            raise ValueError("Need at least 2 scenarios to compare.")
+        self.scenarios = {k: np.asarray(v, dtype=float) for k, v in scenarios.items()}
+        self.baseline_name = baseline_name or next(iter(self.scenarios))
+        if self.baseline_name not in self.scenarios:
+            raise ValueError(f"Baseline '{self.baseline_name}' not found in scenarios.")
+        self.confidence = confidence
+
+        lengths = {len(v) for v in self.scenarios.values()}
+        if len(lengths) != 1 or next(iter(lengths)) < 2:
+            raise ValueError("All scenarios must have the same number of replications (>= 2).")
+
+    def summary_table(self) -> pd.DataFrame:
+        """Return a comparison DataFrame with CIs and Bonferroni-adjusted paired t-tests vs. Baseline."""
+        base = self.scenarios[self.baseline_name]
+        n = len(base)
+        k_comparisons = len(self.scenarios) - 1
+        alpha_adj = (1.0 - self.confidence) / max(1, k_comparisons)
+        t_crit = float(stats.t.ppf((1.0 + self.confidence) / 2.0, df=n - 1))
+
+        rows = []
+        for name, vals in self.scenarios.items():
+            mean = float(np.mean(vals))
+            std = float(np.std(vals, ddof=1))
+            hw = t_crit * float(stats.sem(vals))
+            if name == self.baseline_name:
+                diff, p_val, sig = 0.0, 1.0, False
+            else:
+                res = PairedTTest(base, vals, confidence=self.confidence, label_a=self.baseline_name, label_b=name).run()
+                diff = res.mean_diff
+                p_val = res.p_value
+                sig = bool(p_val < alpha_adj)
+
+            rows.append({
+                "Scenario": name,
+                "Replications": n,
+                "Mean": round(mean, 4),
+                "Std Dev": round(std, 4),
+                "CI Lower": round(mean - hw, 4),
+                "CI Upper": round(mean + hw, 4),
+                "Half-Width": round(hw, 4),
+                "Diff vs Baseline": round(diff, 4),
+                "p-value": round(p_val, 4),
+                "Significant (Bonferroni)": sig,
+            })
+        return pd.DataFrame(rows)

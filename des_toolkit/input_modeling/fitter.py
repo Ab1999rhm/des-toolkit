@@ -93,9 +93,19 @@ class DistributionFitter:
             arr = arr[~np.isnan(arr)]
         if len(arr) < 5:
             raise ValueError(f"Need at least 5 valid observations to fit distributions. Got {len(arr)}.")
+        if np.ptp(arr) == 0:
+            raise ValueError(
+                f"Input data has zero variance (all values equal {arr[0]}). "
+                "Use a deterministic constant instead of fitting a probability distribution."
+            )
         self.data = arr
         if np.any(self.data < 0):
             warnings.warn("Data contains negative values. Exponential/Erlang/Weibull/Lognormal expect non-negative data.")
+        self._has_zeros = bool(np.any(self.data == 0))
+        if self._has_zeros:
+            warnings.warn(
+                "Data contains exact 0.0 values; replacing zeros with 1e-9 for strictly positive distributions (Erlang, Weibull, Lognormal)."
+            )
         self.n = len(self.data)
         self.bins = bins or max(10, int(np.sqrt(self.n)))
         self._results: dict[str, FitResult] = {}
@@ -157,6 +167,29 @@ class DistributionFitter:
         _, _, frozen, _ = self._estimate_params(name.lower())
         return frozen
 
+    @staticmethod
+    def to_python_code(fit_result: FitResult, size: int = 1000, seed: int = 42) -> str:
+        """Return ready-to-paste Python code for generating variates from a FitResult."""
+        name = fit_result.distribution
+        p = fit_result.params
+        if name == "exponential":
+            call = f"gen.exponential(rate={p['rate']}, size={size})"
+        elif name == "erlang":
+            call = f"gen.erlang(k={p['k']}, scale={p['scale']}, size={size})"
+        elif name == "weibull":
+            call = f"gen.weibull(shape={p['shape']}, scale={p['scale']}, size={size})"
+        elif name == "lognormal":
+            call = f"gen.lognormal(mu={p['mu']}, sigma={p['sigma']}, size={size})"
+        elif name == "triangular":
+            call = f"gen.triangular(low={p['min']}, mode={p['mode']}, high={p['max']}, size={size})"
+        else:
+            call = f"# Unsupported distribution: {name}"
+        return (
+            "from des_toolkit.input_modeling import VariateGenerator\n\n"
+            f"gen = VariateGenerator(seed={seed})\n"
+            f"samples = {call}\n"
+        )
+
     def print_report(self):
         """Print a human-readable report for all fitted distributions."""
         if not self._results:
@@ -177,8 +210,9 @@ class DistributionFitter:
         params, scipy_dist, frozen, k_free = self._estimate_params(name)
 
         # Log-likelihood for AIC/BIC
+        d_eval = np.where(self.data <= 0, 1e-9, self.data) if name in ("erlang", "weibull", "lognormal") else self.data
         try:
-            log_lik = float(np.sum(frozen.logpdf(self.data)))
+            log_lik = float(np.sum(frozen.logpdf(d_eval)))
         except Exception:
             log_lik = -np.inf
         aic = float(2 * k_free - 2 * log_lik)
@@ -211,6 +245,7 @@ class DistributionFitter:
     def _estimate_params(self, name: str):
         """Return (params_dict, scipy_dist_class, frozen_dist, n_free_params)."""
         d = self.data
+        d_pos = np.where(d <= 0, 1e-9, d)
         if name == "exponential":
             loc, scale = stats.expon.fit(d, floc=0)
             rate = 1.0 / scale
@@ -218,20 +253,20 @@ class DistributionFitter:
             return {"rate": round(float(rate), 6), "mean": round(float(scale), 6)}, stats.expon, frozen, 1
 
         elif name == "erlang":
-            # Erlang is Gamma with integer k
-            fit_alpha, fit_loc, fit_scale = stats.gamma.fit(d, floc=0)
+            # Erlang is Gamma with integer k (requires strictly positive data)
+            fit_alpha, fit_loc, fit_scale = stats.gamma.fit(d_pos, floc=0)
             k = max(1, int(round(fit_alpha)))
-            scale = float(np.mean(d) / k)
+            scale = float(np.mean(d_pos) / k)
             frozen = stats.erlang(a=k, loc=0, scale=scale)
             return {"k": int(k), "scale": round(scale, 6)}, stats.erlang, frozen, 2
 
         elif name == "weibull":
-            c, loc, scale = stats.weibull_min.fit(d, floc=0)
+            c, loc, scale = stats.weibull_min.fit(d_pos, floc=0)
             frozen = stats.weibull_min(c=c, loc=loc, scale=scale)
             return {"shape": round(float(c), 6), "scale": round(float(scale), 6)}, stats.weibull_min, frozen, 2
 
         elif name == "lognormal":
-            s, loc, scale = stats.lognorm.fit(d, floc=0)
+            s, loc, scale = stats.lognorm.fit(d_pos, floc=0)
             mu = float(np.log(scale))
             frozen = stats.lognorm(s=s, loc=loc, scale=scale)
             return {"mu": round(mu, 6), "sigma": round(float(s), 6)}, stats.lognorm, frozen, 2

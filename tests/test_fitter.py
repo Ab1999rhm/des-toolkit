@@ -83,3 +83,19 @@ def test_time_varying_arrival_rate():
     assert len(df) == 24
     assert df["count"].sum() == 240
     assert len(tv.peak_hours(3)) == 3
+    sim_arrivals = tv.generate_arrivals(seed=42)
+    assert len(sim_arrivals) > 0
+    assert np.all((sim_arrivals >= 0) & (sim_arrivals <= 24.0))
+
+
+def test_zero_values_and_constant_data():
+    with pytest.warns(UserWarning):
+        f = DistributionFitter([0.0, 0.0, 1.2, 2.5, 3.1, 0.4, 5.0, 1.1, 2.2, 0.8])
+    results = f.fit_all()
+    assert len(results) == 5
+    assert all(np.isfinite(r.aic) for r in results.values())
+    code = DistributionFitter.to_python_code(f.best_fit())
+    assert "VariateGenerator" in code
+
+    with pytest.raises(ValueError, match="zero variance"):
+        DistributionFitter([5.0] * 10)
