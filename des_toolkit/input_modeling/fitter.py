@@ -136,8 +136,8 @@ class DistributionFitter:
                 "Parameters": str(r.params),
                 "KS p-value": round(r.ks_pvalue, 4),
                 "KS Pass": r.ks_passed,
-                "χ² p-value": round(r.chi2_pvalue, 4),
-                "χ² Pass": r.chi2_passed,
+                "Chi2 p-value": round(r.chi2_pvalue, 4),
+                "Chi2 Pass": r.chi2_passed,
                 "AD Pass": r.ad_passed,
                 "AIC": round(r.aic, 2),
                 "BIC": round(r.bic, 2),
@@ -279,7 +279,10 @@ class DistributionFitter:
         if name in scipy_ad_map:
             try:
                 result = stats.anderson(self.data, dist=scipy_ad_map[name])
-                return result.statistic, result.critical_values, result.significance_level
+                # SciPy ≥1.17: result may carry pvalue instead of critical_values
+                if hasattr(result, "critical_values") and result.critical_values is not None:
+                    return result.statistic, result.critical_values, result.significance_level
+                # Fallback: use generic calculation below
             except Exception:
                 pass
         # Generic AD calculation

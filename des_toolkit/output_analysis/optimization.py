@@ -104,9 +104,9 @@ class ResponseSurface:
         r2 = 1 - ss_res / ss_tot if ss_tot > 0 else 0.0
 
         def model(x):
-            x = np.asarray(x).reshape(1, -1)
+            x = np.asarray(x, dtype=float).reshape(1, -1)
             d = self._build_design_matrix(x)
-            val = float(d @ coeffs)
+            val = float((d @ coeffs).ravel()[0])
             return val if self.minimize else -val
 
         # Set search bounds
@@ -119,7 +119,7 @@ class ResponseSurface:
         opt_x = res.x
         opt_y = float(D[0] @ coeffs)  # placeholder; recalculate
         opt_D = self._build_design_matrix(opt_x.reshape(1, -1))
-        opt_y = float(opt_D @ coeffs)
+        opt_y = float((opt_D @ coeffs).ravel()[0])
 
         return RSMResult(
             coefficients={"intercept": float(coeffs[0]),
