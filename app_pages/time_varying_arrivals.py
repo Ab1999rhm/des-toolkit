@@ -3,7 +3,7 @@
 import plotly.graph_objects as go
 import streamlit as st
 
-from des_toolkit.dashboard.ui import load_series_widget
+from des_toolkit.dashboard.ui import PALETTE, load_series_widget, style_plotly_fig
 from des_toolkit.input_modeling import TimeVaryingArrivalRate
 
 st.title("Time-varying arrival rate")
@@ -38,7 +38,7 @@ if run_btn:
     fig = go.Figure()
     fig.add_trace(go.Bar(
         x=df_rates["interval_start"], y=df_rates["rate"],
-        name="Piecewise rate", marker_color="#06b6d4", opacity=0.75,
+        name="Piecewise rate", marker_color=PALETTE["primary"], opacity=0.75,
         width=df_rates["interval_start"].diff().median() * 0.9,
     ))
     if smooth:
@@ -46,17 +46,13 @@ if run_btn:
             df_smooth = arr.smoothed_rates()
             fig.add_trace(go.Scatter(
                 x=df_smooth["t"], y=df_smooth["rate"],
-                name="KDE-smoothed", line=dict(color="#f59e0b", width=2.5),
+                name="KDE-smoothed", line=dict(color=PALETTE["accent"], width=2.5),
             ))
         except Exception as e:
             st.warning(f"KDE smoothing skipped: {e}")
 
-    fig.update_layout(
-        title="Arrival rate λ(t)", xaxis_title="Time", yaxis_title="Arrivals / unit time",
-        template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(17,28,51,0.55)",
-        height=400,
-    )
-    st.plotly_chart(fig, width="stretch")
+    style_plotly_fig(fig, "Arrival rate λ(t)", "Time", "Arrivals / unit time", height=400)
+    st.plotly_chart(fig, width="stretch", alt="Bar and line chart of estimated time-varying arrival rate")
 
     c_left, c_right = st.columns([2, 1])
     with c_left:

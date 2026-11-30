@@ -3,7 +3,7 @@
 import plotly.graph_objects as go
 import streamlit as st
 
-from des_toolkit.dashboard.ui import load_series_widget
+from des_toolkit.dashboard.ui import PALETTE, load_series_widget, style_plotly_fig
 from des_toolkit.output_analysis import GEHValidator, KPIValidator
 
 st.title("Model validation")
@@ -50,18 +50,14 @@ if val_mode == "GEH & Correlation (Counts)":
             x=obs, y=sim, mode="markers", name="Counts",
             marker=dict(
                 color=df_detail["geh"].values,
-                colorscale=[[0.0, "#06b6d4"], [0.5, "#f59e0b"], [1.0, "#f43f5e"]],
+                colorscale=[[0.0, PALETTE["primary"]], [0.5, PALETTE["accent"]], [1.0, PALETTE["danger"]]],
                 size=10, showscale=True, colorbar=dict(title="GEH"),
             ),
         ))
         mn, mx = min(obs.min(), sim.min()), max(obs.max(), sim.max())
-        fig.add_trace(go.Scatter(x=[mn, mx], y=[mn, mx], mode="lines", name="Perfect match", line=dict(color="#f59e0b", dash="dash")))
-        fig.update_layout(
-            title="Simulated vs. observed counts", xaxis_title="Observed", yaxis_title="Simulated",
-            template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(17,28,51,0.55)",
-            height=400,
-        )
-        st.plotly_chart(fig, width="stretch")
+        fig.add_trace(go.Scatter(x=[mn, mx], y=[mn, mx], mode="lines", name="Perfect match", line=dict(color=PALETTE["accent"], dash="dash")))
+        style_plotly_fig(fig, "Simulated vs. observed counts", "Observed", "Simulated", height=400)
+        st.plotly_chart(fig, width="stretch", alt="Scatter plot of simulated vs observed counts colored by GEH statistic")
 
         st.dataframe(df_detail.round(4), width="stretch")
         st.download_button(

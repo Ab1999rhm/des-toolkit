@@ -1,22 +1,24 @@
 [theme]
 base = "dark"
-primaryColor = "#06b6d4"
+primaryColor = "#0284c7"
 backgroundColor = "#0b1120"
 secondaryBackgroundColor = "#111c33"
-textColor = "#e2e8f0"
-borderColor = "#1e3a5f"
+textColor = "#f1f5f9"
+borderColor = "#243b61"
+baseFontSize = 15
 baseRadius = "0.5rem"
 showWidgetBorder = true
 showSidebarBorder = true
+linkUnderline = true
 paddingTop = "2rem"
 paddingBottom = "3rem"
 font = "sans-serif"
 headingFont = "sans-serif"
-chartCategoricalColors = ["#06b6d4", "#f59e0b", "#10b981", "#8b5cf6", "#f43f5e", "#3b82f6"]
+chartCategoricalColors = ["#38bdf8", "#fbbf24", "#34d399", "#a78bfa", "#fb7185", "#60a5fa"]
 
 [theme.sidebar]
 backgroundColor = "#080e1c"
 secondaryBackgroundColor = "#111c33"
-borderColor = "#1e3a5f"
+borderColor = "#243b61"
 paddingTop = "1.5rem"
 paddingBottom = "2rem"

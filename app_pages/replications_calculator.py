@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 from scipy.stats import t as t_dist
 import streamlit as st
 
-from des_toolkit.dashboard.ui import load_series_widget
+from des_toolkit.dashboard.ui import PALETTE, load_series_widget, style_plotly_fig
 from des_toolkit.output_analysis import ReplicationsCalculator
 
 st.title("Replications calculator")
@@ -49,14 +49,9 @@ if run_btn:
     eff_target = target_hw * abs(np.mean(pilot)) if relative else target_hw
 
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=ns, y=hws, mode="lines", name="Expected half-width", line=dict(color="#06b6d4", width=2.5)))
-    fig.add_hline(y=eff_target, line_dash="dash", line_color="#f43f5e", annotation_text=f"Target = {eff_target:.3f}")
-    fig.add_vline(x=n_needed, line_dash="dot", line_color="#f59e0b", annotation_text=f"n = {n_needed}")
-    fig.update_layout(
-        title="CI half-width vs. number of replications",
-        xaxis_title="Replications (n)", yaxis_title="CI half-width",
-        template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(17,28,51,0.55)",
-        height=380,
-    )
-    st.plotly_chart(fig, width="stretch")
+    fig.add_trace(go.Scatter(x=ns, y=hws, mode="lines", name="Expected half-width", line=dict(color=PALETTE["primary"], width=2.5)))
+    fig.add_hline(y=eff_target, line_dash="dash", line_color=PALETTE["danger"], annotation_text=f"Target = {eff_target:.3f}")
+    fig.add_vline(x=n_needed, line_dash="dot", line_color=PALETTE["accent"], annotation_text=f"n = {n_needed}")
+    style_plotly_fig(fig, "CI half-width vs. number of replications", "Replications (n)", "CI half-width", height=380)
+    st.plotly_chart(fig, width="stretch", alt="Line chart showing confidence interval half-width decreasing as replications increase")
     st.code(calc.report())

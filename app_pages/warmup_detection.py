@@ -3,7 +3,7 @@
 import plotly.graph_objects as go
 import streamlit as st
 
-from des_toolkit.dashboard.ui import load_series_widget
+from des_toolkit.dashboard.ui import PALETTE, load_series_widget, style_plotly_fig
 from des_toolkit.output_analysis import WarmupDetector
 
 st.title("Warm-up detection")
@@ -45,27 +45,22 @@ if run_btn:
 
     fig.add_trace(go.Scatter(
         x=warmup_part["index"], y=warmup_part["observation"],
-        mode="lines", name="Warm-up", line=dict(color="#f43f5e"),
+        mode="lines", name="Warm-up", line=dict(color=PALETTE["danger"]),
     ))
     fig.add_trace(go.Scatter(
         x=steady_part["index"], y=steady_part["observation"],
-        mode="lines", name="Steady state", line=dict(color="#06b6d4"),
+        mode="lines", name="Steady state", line=dict(color=PALETTE["primary"]),
     ))
     fig.add_trace(go.Scatter(
         x=df_summary["index"], y=df_summary["moving_avg"],
-        mode="lines", name="Moving avg", line=dict(color="#f59e0b", dash="dash", width=2),
+        mode="lines", name="Moving avg", line=dict(color=PALETTE["accent"], dash="dash", width=2),
     ))
     fig.add_vline(
-        x=warmup_idx, line_dash="dot", line_color="#e2e8f0",
+        x=warmup_idx, line_dash="dot", line_color=PALETTE["text"],
         annotation_text=f"Warm-up end: {warmup_idx}",
     )
-    fig.update_layout(
-        title="Time-series with warm-up cutoff",
-        xaxis_title="Observation index", yaxis_title="Value",
-        template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(17,28,51,0.55)",
-        height=420,
-    )
-    st.plotly_chart(fig, width="stretch")
+    style_plotly_fig(fig, "Time-series with warm-up cutoff", "Observation index", "Value", height=420)
+    st.plotly_chart(fig, width="stretch", alt="Time series showing warm-up phase, steady-state phase, and moving average")
 
     st.download_button(
         "Download annotated series (CSV)",

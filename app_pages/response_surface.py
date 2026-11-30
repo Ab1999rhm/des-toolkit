@@ -3,7 +3,7 @@
 import plotly.graph_objects as go
 import streamlit as st
 
-from des_toolkit.dashboard.ui import parse_data_input
+from des_toolkit.dashboard.ui import PALETTE, parse_data_input, style_plotly_fig
 from des_toolkit.output_analysis import ResponseSurface
 
 st.title("Response surface optimizer")
@@ -41,12 +41,8 @@ if run_btn:
     m2.metric("Optimal KPI", f"{result.optimal_response:.4f}", border=True)
 
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=x, y=y, mode="markers", name="Experiments", marker=dict(color="#06b6d4", size=10)))
-    fig.add_trace(go.Scatter(x=df_pred[factor_name], y=df_pred["predicted_response"], mode="lines", name="Fitted surface", line=dict(color="#f59e0b", width=2.5)))
-    fig.add_vline(x=result.optimal_inputs[factor_name], line_dash="dot", line_color="#10b981", annotation_text=f"Optimal: {result.optimal_inputs[factor_name]}")
-    fig.update_layout(
-        title="Quadratic response surface", xaxis_title=factor_name, yaxis_title=response_name,
-        template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(17,28,51,0.55)",
-        height=400,
-    )
-    st.plotly_chart(fig, width="stretch")
+    fig.add_trace(go.Scatter(x=x, y=y, mode="markers", name="Experiments", marker=dict(color=PALETTE["primary"], size=10)))
+    fig.add_trace(go.Scatter(x=df_pred[factor_name], y=df_pred["predicted_response"], mode="lines", name="Fitted surface", line=dict(color=PALETTE["accent"], width=2.5)))
+    fig.add_vline(x=result.optimal_inputs[factor_name], line_dash="dot", line_color=PALETTE["success"], annotation_text=f"Optimal: {result.optimal_inputs[factor_name]}")
+    style_plotly_fig(fig, "Quadratic response surface", factor_name, response_name, height=400)
+    st.plotly_chart(fig, width="stretch", alt="Scatter and curve plot of quadratic response surface with optimal parameter marked")

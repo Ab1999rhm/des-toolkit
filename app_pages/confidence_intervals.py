@@ -5,7 +5,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from des_toolkit.dashboard.ui import load_series_widget
+from des_toolkit.dashboard.ui import PALETTE, load_series_widget, style_plotly_fig
 from des_toolkit.output_analysis import BatchMeansCI, ReplicationCI
 
 st.title("Confidence intervals")
@@ -57,15 +57,10 @@ if run_btn:
     m4.metric("Half-width (±)", f"{result.half_width:.4f}", border=True)
 
     fig = go.Figure()
-    fig.add_trace(go.Bar(x=df_batches["batch"], y=df_batches["batch_mean"], name=f"{x_label} value", marker_color="#06b6d4"))
-    fig.add_hline(y=result.mean, line_color="#f59e0b", line_dash="dash", annotation_text="Mean")
-    fig.add_hline(y=result.ci_lower, line_color="#10b981", line_dash="dot", annotation_text="CI lower")
-    fig.add_hline(y=result.ci_upper, line_color="#10b981", line_dash="dot", annotation_text="CI upper")
-    fig.update_layout(
-        title=f"{x_label} values with {confidence*100:.0f}% confidence interval",
-        xaxis_title=x_label, yaxis_title="KPI value",
-        template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(17,28,51,0.55)",
-        height=400,
-    )
-    st.plotly_chart(fig, width="stretch")
+    fig.add_trace(go.Bar(x=df_batches["batch"], y=df_batches["batch_mean"], name=f"{x_label} value", marker_color=PALETTE["primary"]))
+    fig.add_hline(y=result.mean, line_color=PALETTE["accent"], line_dash="dash", annotation_text="Mean")
+    fig.add_hline(y=result.ci_lower, line_color=PALETTE["success"], line_dash="dot", annotation_text="CI lower")
+    fig.add_hline(y=result.ci_upper, line_color=PALETTE["success"], line_dash="dot", annotation_text="CI upper")
+    style_plotly_fig(fig, f"{x_label} values with {confidence*100:.0f}% confidence interval", x_label, "KPI value", height=400)
+    st.plotly_chart(fig, width="stretch", alt="Bar chart of batch or replication KPI values with confidence interval bounds")
     st.code(result.summary())

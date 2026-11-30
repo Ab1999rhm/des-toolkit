@@ -5,7 +5,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from des_toolkit.dashboard.ui import csv_to_array, generate_sample_data, parse_data_input
+from des_toolkit.dashboard.ui import PALETTE, csv_to_array, generate_sample_data, parse_data_input, style_plotly_fig
 from des_toolkit.input_modeling import DistributionFitter
 
 st.title("Distribution fitting")
@@ -123,10 +123,10 @@ if run_btn:
         bin_centers = 0.5 * (edges[:-1] + edges[1:])
         fig.add_trace(go.Bar(
             x=bin_centers, y=counts, name="Observed", opacity=0.45,
-            marker_color="#06b6d4", width=(edges[1] - edges[0]) * 0.9,
+            marker_color=PALETTE["primary"], width=(edges[1] - edges[0]) * 0.9,
         ))
         x_range = np.linspace(max(0.0, data.min()), data.max(), 300)
-        colors = ["#f59e0b", "#10b981", "#8b5cf6", "#f43f5e", "#38bdf8"]
+        colors = PALETTE["series"]
         for idx, (name, _) in enumerate(results.items()):
             try:
                 frozen = fitter.get_frozen_distribution(name)
@@ -136,13 +136,8 @@ if run_btn:
                 ))
             except Exception:
                 pass
-        fig.update_layout(
-            title="Empirical histogram vs. fitted PDFs",
-            xaxis_title="Value", yaxis_title="Density",
-            template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(17,28,51,0.55)",
-            legend=dict(orientation="h"), height=420,
-        )
-        st.plotly_chart(fig, width="stretch")
+        style_plotly_fig(fig, "Empirical histogram vs. fitted PDFs", "Value", "Density", height=420)
+        st.plotly_chart(fig, width="stretch", alt="Histogram of input data overlaid with fitted probability density curves")
 
     with col_chart2:
         frozen_best = fitter.get_frozen_distribution(best.distribution)
@@ -153,20 +148,15 @@ if run_btn:
         qq_fig = go.Figure()
         qq_fig.add_trace(go.Scatter(
             x=theoretical, y=sorted_data, mode="markers",
-            name="Data", marker=dict(color="#06b6d4", size=5),
+            name="Data", marker=dict(color=PALETTE["primary"], size=5),
         ))
         mn, mx = min(theoretical.min(), sorted_data.min()), max(theoretical.max(), sorted_data.max())
         qq_fig.add_trace(go.Scatter(
             x=[mn, mx], y=[mn, mx], mode="lines",
-            name="45° reference", line=dict(color="#f59e0b", dash="dash"),
+            name="45° reference", line=dict(color=PALETTE["accent"], dash="dash"),
         ))
-        qq_fig.update_layout(
-            title=f"Q-Q plot ({best.distribution.capitalize()})",
-            xaxis_title="Theoretical quantiles", yaxis_title="Sample quantiles",
-            template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(17,28,51,0.55)",
-            height=420,
-        )
-        st.plotly_chart(qq_fig, width="stretch")
+        style_plotly_fig(qq_fig, f"Q-Q plot ({best.distribution.capitalize()})", "Theoretical quantiles", "Sample quantiles", height=420)
+        st.plotly_chart(qq_fig, width="stretch", alt="Quantile-Quantile plot comparing sample quantiles against theoretical quantiles")
 
     st.download_button(
         "Download fit results (CSV)",

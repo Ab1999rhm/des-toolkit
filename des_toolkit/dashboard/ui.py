@@ -1,5 +1,5 @@
 """
-Shared UI helpers, background styling, and input widgets for the DES Toolkit dashboard.
+Shared UI helpers, accessible theme constants, background styling, and input widgets.
 """
 
 import base64
@@ -8,6 +8,19 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+
+# Unified accessible high-contrast palette on dark (#0b1120 / #111c33) surfaces
+PALETTE = {
+    "primary": "#38bdf8",     # Sky 400 (high contrast on dark)
+    "accent": "#fbbf24",      # Amber 400
+    "success": "#34d399",     # Emerald 400
+    "danger": "#fb7185",      # Rose 400
+    "purple": "#a78bfa",      # Violet 400
+    "series": ["#38bdf8", "#fbbf24", "#34d399", "#a78bfa", "#fb7185"],
+    "plot_bg": "rgba(17, 28, 51, 0.72)",
+    "grid": "rgba(148, 163, 184, 0.16)",
+    "text": "#f1f5f9",
+}
 
 _ASSETS_DIR = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "..", "assets")
@@ -21,33 +34,57 @@ def _load_bg_base64(image_path: str) -> str:
 
 
 def apply_des_background() -> None:
-    """Apply the custom DES network background image with a dark readable overlay."""
+    """Apply the custom DES network background image with an accessible high-contrast overlay."""
     bg_path = os.path.join(_ASSETS_DIR, "bg_des.jpg")
-    if not os.path.exists(bg_path):
-        return
-    b64 = _load_bg_base64(bg_path)
-    st.html(
-        f"""
-        <style>
+    bg_rule = ""
+    if os.path.exists(bg_path):
+        b64 = _load_bg_base64(bg_path)
+        bg_rule = f"""
         [data-testid="stAppViewContainer"] {{
             background-image:
-                linear-gradient(180deg, rgba(11, 17, 32, 0.80) 0%, rgba(11, 17, 32, 0.88) 100%),
+                linear-gradient(180deg, rgba(11, 17, 32, 0.84) 0%, rgba(11, 17, 32, 0.92) 100%),
                 url("data:image/jpeg;base64,{b64}");
             background-size: cover;
             background-position: center;
             background-attachment: fixed;
         }}
+        """
+    st.html(
+        f"""
+        <style>
+        {bg_rule}
         [data-testid="stHeader"] {{
-            background: rgba(11, 17, 32, 0.55);
+            background: rgba(11, 17, 32, 0.72);
             backdrop-filter: blur(8px);
         }}
         [data-testid="stSidebar"] {{
-            background: rgba(8, 14, 28, 0.90);
+            background: rgba(8, 14, 28, 0.94);
             backdrop-filter: blur(12px);
+        }}
+        button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {{
+            outline: 2px solid #38bdf8 !important;
+            outline-offset: 2px !important;
         }}
         </style>
         """
     )
+
+
+def style_plotly_fig(fig, title: str, xaxis_title: str, yaxis_title: str, height: int = 400):
+    """Apply consistent accessible dark styling across every Plotly chart."""
+    fig.update_layout(
+        title=dict(text=title, font=dict(color=PALETTE["text"], size=16)),
+        xaxis=dict(title=xaxis_title, gridcolor=PALETTE["grid"], zerolinecolor=PALETTE["grid"]),
+        yaxis=dict(title=yaxis_title, gridcolor=PALETTE["grid"], zerolinecolor=PALETTE["grid"]),
+        font=dict(color=PALETTE["text"], size=13),
+        template="plotly_dark",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor=PALETTE["plot_bg"],
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+        height=height,
+        margin=dict(l=48, r=24, t=64, b=48),
+    )
+    return fig
 
 
 def parse_data_input(text: str) -> np.ndarray:
@@ -85,6 +122,7 @@ def load_series_widget(key_prefix: str, label: str, default_text: str) -> np.nda
             f"Upload CSV for {label}",
             type=["csv"],
             key=f"{key_prefix}_csv",
+            help="Upload a .csv file containing at least one numeric column.",
         )
         if f is not None:
             df_prev = pd.read_csv(f)
@@ -93,7 +131,13 @@ def load_series_widget(key_prefix: str, label: str, default_text: str) -> np.nda
             return csv_to_array(f, col)
         return np.array([], dtype=float)
 
-    raw = st.text_area(label, default_text, key=f"{key_prefix}_text", height=110)
+    raw = st.text_area(
+        label,
+        default_text,
+        key=f"{key_prefix}_text",
+        height=110,
+        help="Enter numbers separated by commas, spaces, or new lines.",
+    )
     return parse_data_input(raw) if raw.strip() else np.array([], dtype=float)
 
 

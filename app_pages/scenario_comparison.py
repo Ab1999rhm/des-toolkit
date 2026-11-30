@@ -4,7 +4,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from des_toolkit.dashboard.ui import load_series_widget
+from des_toolkit.dashboard.ui import PALETTE, load_series_widget, style_plotly_fig
 from des_toolkit.output_analysis import MultiScenarioComparison, PairedTTest
 
 st.title("Scenario comparison")
@@ -58,14 +58,10 @@ if mode == "Two Scenarios (Paired t-test)":
         m4.metric("p-value", f"{result.p_value:.4f}", border=True)
 
         fig = go.Figure()
-        fig.add_trace(go.Box(y=a, name=label_a, marker_color="#06b6d4"))
-        fig.add_trace(go.Box(y=b, name=label_b, marker_color="#f59e0b"))
-        fig.update_layout(
-            title="KPI distribution per scenario", yaxis_title="KPI value",
-            template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(17,28,51,0.55)",
-            height=380,
-        )
-        st.plotly_chart(fig, width="stretch")
+        fig.add_trace(go.Box(y=a, name=label_a, marker_color=PALETTE["primary"]))
+        fig.add_trace(go.Box(y=b, name=label_b, marker_color=PALETTE["accent"]))
+        style_plotly_fig(fig, "KPI distribution per scenario", "Scenario", "KPI value", height=380)
+        st.plotly_chart(fig, width="stretch", alt="Box plot comparing KPI distributions for both scenarios")
 
         st.dataframe(df_diff.round(4), width="stretch")
         st.download_button(
@@ -110,17 +106,12 @@ else:
         fig.add_trace(go.Bar(
             x=tbl["Scenario"],
             y=tbl["Mean"],
-            error_y=dict(type="data", array=tbl["Half-Width"], visible=True, color="#f59e0b"),
-            marker_color="#06b6d4",
+            error_y=dict(type="data", array=tbl["Half-Width"], visible=True, color=PALETTE["accent"]),
+            marker_color=PALETTE["primary"],
             name="Mean ± CI",
         ))
-        fig.update_layout(
-            title=f"Scenario means with {confidence_m*100:.0f}% confidence intervals",
-            xaxis_title="Scenario", yaxis_title="KPI mean",
-            template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(17,28,51,0.55)",
-            height=400,
-        )
-        st.plotly_chart(fig, width="stretch")
+        style_plotly_fig(fig, f"Scenario means with {confidence_m*100:.0f}% confidence intervals", "Scenario", "KPI mean", height=400)
+        st.plotly_chart(fig, width="stretch", alt="Bar chart of scenario means with confidence interval error bars")
 
         st.download_button(
             "Download scenario table (CSV)",
