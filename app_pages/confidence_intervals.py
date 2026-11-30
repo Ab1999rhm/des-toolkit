@@ -1,4 +1,4 @@
-"""Confidence Intervals page (Chapter 8)."""
+"""Confidence Intervals page."""
 
 import numpy as np
 import pandas as pd

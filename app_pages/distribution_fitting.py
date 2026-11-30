@@ -1,8 +1,7 @@
-"""Distribution Fitting page (Chapter 3)."""
+"""Distribution Fitting page."""
 
 import numpy as np
 import pandas as pd
-import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
@@ -122,7 +121,7 @@ if run_btn:
             marker_color="#06b6d4", width=(edges[1] - edges[0]) * 0.9,
         ))
         x_range = np.linspace(max(0.0, data.min()), data.max(), 300)
-        colors = px.colors.qualitative.Bold
+        colors = ["#f59e0b", "#10b981", "#8b5cf6", "#f43f5e", "#38bdf8"]
         for idx, (name, _) in enumerate(results.items()):
             try:
                 frozen = fitter.get_frozen_distribution(name)

@@ -1,4 +1,4 @@
-"""Warm-up Detection page (Chapter 8)."""
+"""Warm-up Detection page."""
 
 import plotly.graph_objects as go
 import streamlit as st

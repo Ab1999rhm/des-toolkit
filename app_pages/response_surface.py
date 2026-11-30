@@ -1,4 +1,4 @@
-"""Response Surface Optimizer page (Chapter 8)."""
+"""Response Surface Optimizer page."""
 
 import plotly.graph_objects as go
 import streamlit as st

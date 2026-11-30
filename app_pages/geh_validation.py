@@ -1,4 +1,4 @@
-"""GEH & Correlation Validation page (Chapter 8)."""
+"""GEH & Correlation Validation page."""
 
 import plotly.graph_objects as go
 import streamlit as st
@@ -40,7 +40,11 @@ if run_btn:
     fig = go.Figure()
     fig.add_trace(go.Scatter(
         x=obs, y=sim, mode="markers", name="Counts",
-        marker=dict(color=df_detail["geh"].values, colorscale="Tealrose", size=10, showscale=True, colorbar=dict(title="GEH")),
+        marker=dict(
+            color=df_detail["geh"].values,
+            colorscale=[[0.0, "#06b6d4"], [0.5, "#f59e0b"], [1.0, "#f43f5e"]],
+            size=10, showscale=True, colorbar=dict(title="GEH"),
+        ),
     ))
     mn, mx = min(obs.min(), sim.min()), max(obs.max(), sim.max())
     fig.add_trace(go.Scatter(x=[mn, mx], y=[mn, mx], mode="lines", name="Perfect match", line=dict(color="#f59e0b", dash="dash")))

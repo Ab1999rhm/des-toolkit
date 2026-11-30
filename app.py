@@ -15,7 +15,7 @@ import streamlit as st
 from des_toolkit.dashboard.ui import apply_des_background
 
 st.set_page_config(
-    page_title="DES Analysis Toolkit — Group 6",
+    page_title="DES Analysis Toolkit",
     page_icon=":material/analytics:",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -28,11 +28,11 @@ pg = st.navigation(
         "Overview": [
             st.Page("app_pages/home.py", title="Home", icon=":material/home:", default=True),
         ],
-        "Input Modeling (Ch. 3)": [
+        "Input Modeling": [
             st.Page("app_pages/distribution_fitting.py", title="Distribution Fitting", icon=":material/analytics:"),
             st.Page("app_pages/time_varying_arrivals.py", title="Time-Varying Arrivals", icon=":material/schedule:"),
         ],
-        "Output Analysis (Ch. 8)": [
+        "Output Analysis": [
             st.Page("app_pages/warmup_detection.py", title="Warm-up Detection", icon=":material/timeline:"),
             st.Page("app_pages/confidence_intervals.py", title="Confidence Intervals", icon=":material/bar_chart:"),
             st.Page("app_pages/scenario_comparison.py", title="Scenario Comparison", icon=":material/compare_arrows:"),
@@ -44,7 +44,6 @@ pg = st.navigation(
 )
 
 with st.sidebar:
-    st.caption("Group 6 · Software Engineering")
-    st.caption("DES Calibration & Analysis v0.1.0")
+    st.caption("DES Analysis Toolkit · v0.1.0")
 
 pg.run()

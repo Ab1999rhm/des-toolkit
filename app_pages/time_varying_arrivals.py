@@ -1,4 +1,4 @@
-"""Time-Varying Arrival Rate page (Chapter 3)."""
+"""Time-Varying Arrival Rate page."""
 
 import plotly.graph_objects as go
 import streamlit as st

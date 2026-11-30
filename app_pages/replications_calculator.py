@@ -1,4 +1,4 @@
-"""Replications Calculator page (Chapter 8)."""
+"""Replications Calculator page."""
 
 import numpy as np
 import plotly.graph_objects as go

@@ -1,4 +1,4 @@
-"""Scenario Comparison (Paired t-test) page (Chapter 8)."""
+"""Scenario Comparison (Paired t-test) page."""
 
 import plotly.graph_objects as go
 import streamlit as st
