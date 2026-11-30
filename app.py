@@ -194,7 +194,7 @@ elif page == "📈 Distribution Fitting":
         if f:
             df_preview = pd.read_csv(f)
             f.seek(0)
-            st.dataframe(df_preview.head(), use_container_width=True)
+            st.dataframe(df_preview.head(), width="stretch")
             col_name = st.selectbox("Select column", df_preview.columns)
             data = csv_to_array(f, col_name)
 
@@ -250,7 +250,7 @@ elif page == "📈 Distribution Fitting":
                 "All Pass": "✅" if r.all_tests_passed else "❌",
             })
         tbl = pd.DataFrame(rows)
-        st.dataframe(tbl, use_container_width=True)
+        st.dataframe(tbl, width="stretch")
 
         # Best fit
         best = min(results.values(), key=lambda x: x.aic)
@@ -278,7 +278,7 @@ elif page == "📈 Distribution Fitting":
         fig.update_layout(title="Empirical Histogram vs Fitted PDFs",
                           xaxis_title="Value", yaxis_title="Density",
                           legend=dict(orientation="h"), height=420)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
         # QQ plot for best
         st.subheader(f"5. Q-Q Plot — {best.distribution.capitalize()}")
@@ -296,7 +296,7 @@ elif page == "📈 Distribution Fitting":
         qq_fig.update_layout(title=f"Q-Q Plot: {best.distribution.capitalize()}",
                               xaxis_title="Theoretical Quantiles",
                               yaxis_title="Sample Quantiles", height=380)
-        st.plotly_chart(qq_fig, use_container_width=True)
+        st.plotly_chart(qq_fig, width="stretch")
 
         # Download
         csv_out = tbl.to_csv(index=False)
@@ -328,7 +328,7 @@ elif page == "⏱️ Time-Varying Arrivals":
         arr = TimeVaryingArrivalRate(arrivals, horizon=horizon, n_intervals=n_intervals)
         df_rates = arr.piecewise_rates()
         st.subheader("Piecewise Constant Rates")
-        st.dataframe(df_rates.round(4), use_container_width=True)
+        st.dataframe(df_rates.round(4), width="stretch")
 
         fig = go.Figure()
         fig.add_trace(go.Bar(x=df_rates["interval_start"], y=df_rates["rate"],
@@ -344,12 +344,12 @@ elif page == "⏱️ Time-Varying Arrivals":
 
         fig.update_layout(title="Arrival Rate λ(t)", xaxis_title="Time",
                           yaxis_title="Arrivals / unit time", height=400)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
         st.info(arr.summary())
         peak = arr.peak_hours(3)
         st.subheader("Top 3 Peak Intervals")
-        st.dataframe(peak.round(4), use_container_width=True)
+        st.dataframe(peak.round(4), width="stretch")
         st.download_button("⬇ Download rates CSV", df_rates.to_csv(index=False),
                            file_name="arrival_rates.csv", mime="text/csv")
 
@@ -396,7 +396,7 @@ elif page == "🔥 Warm-up Detection":
         fig.update_layout(title="Time-Series with Warm-up Detection",
                           xaxis_title="Observation index",
                           yaxis_title="Value", height=420)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
         ss = wd.steady_state_data()
         col1, col2, col3 = st.columns(3)
@@ -464,7 +464,7 @@ elif page == "📊 Confidence Intervals":
         fig.add_hline(y=result.ci_upper, line_color="green", line_dash="dot", annotation_text="CI upper")
         fig.update_layout(title=f"{x_label} Values with Confidence Interval",
                           xaxis_title=x_label, yaxis_title="KPI Value", height=400)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
         st.code(result.summary())
 
 
@@ -510,9 +510,9 @@ elif page == "⚖️ Scenario Comparison":
         fig.add_trace(go.Box(y=a, name=label_a, marker_color="steelblue"))
         fig.add_trace(go.Box(y=b, name=label_b, marker_color="tomato"))
         fig.update_layout(title="KPI Distribution per Scenario", yaxis_title="KPI Value", height=380)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
-        st.dataframe(df_diff.round(4), use_container_width=True)
+        st.dataframe(df_diff.round(4), width="stretch")
         st.download_button("⬇ Download comparison CSV", df_diff.to_csv(index=False),
                            file_name="scenario_comparison.csv", mime="text/csv")
 
@@ -570,7 +570,7 @@ elif page == "🔁 Replications Calculator":
                       annotation_text=f"n = {n_needed}")
         fig.update_layout(title="Half-Width vs Number of Replications",
                           xaxis_title="Replications", yaxis_title="CI Half-Width", height=380)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -615,9 +615,9 @@ elif page == "✅ GEH Validation":
                                   name="Perfect match", line=dict(color="gray", dash="dash")))
         fig.update_layout(title="Simulated vs Observed Counts",
                           xaxis_title="Observed", yaxis_title="Simulated", height=400)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
-        st.dataframe(df_detail.round(4), use_container_width=True)
+        st.dataframe(df_detail.round(4), width="stretch")
         st.download_button("⬇ Download validation CSV", df_detail.to_csv(index=False),
                            file_name="geh_validation.csv", mime="text/csv")
 
@@ -669,4 +669,4 @@ elif page == "🎯 Response Surface Optimizer":
                       annotation_text=f"Optimal: {result.optimal_inputs[factor_name]}")
         fig.update_layout(title="Response Surface",
                           xaxis_title=factor_name, yaxis_title=response_name, height=400)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
