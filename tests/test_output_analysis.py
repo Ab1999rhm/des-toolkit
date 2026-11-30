@@ -26,7 +26,17 @@ def ts_with_warmup():
 def test_warmup_detects_nonzero(ts_with_warmup):
     wd = WarmupDetector(ts_with_warmup)
     idx = wd.detect()
-    assert idx > 0, "Should detect some warm-up"
+    assert 20 <= idx <= 120, f"Expected warmup end near 60, got {idx}"
+
+
+def test_replication_ci():
+    from des_toolkit.output_analysis import ReplicationCI
+    rng = np.random.default_rng(10)
+    reps = rng.normal(15.0, 2.0, 30)
+    ci = ReplicationCI(reps, confidence=0.95).compute()
+    assert ci.ci_lower < ci.mean < ci.ci_upper
+    assert ci.n_batches == 30
+    assert ci.batch_size == 1
 
 
 def test_batch_means_ci(steady_data):

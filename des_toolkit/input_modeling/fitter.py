@@ -84,9 +84,16 @@ class DistributionFitter:
     """
 
     def __init__(self, data: np.ndarray | list, bins: int = None):
-        self.data = np.asarray(data, dtype=float)
-        if self.data.ndim != 1:
+        arr = np.asarray(data, dtype=float)
+        if arr.ndim != 1:
             raise ValueError("data must be a 1-D array.")
+        nan_count = int(np.isnan(arr).sum())
+        if nan_count > 0:
+            warnings.warn(f"Dropped {nan_count} NaN value(s) from input data.")
+            arr = arr[~np.isnan(arr)]
+        if len(arr) < 5:
+            raise ValueError(f"Need at least 5 valid observations to fit distributions. Got {len(arr)}.")
+        self.data = arr
         if np.any(self.data < 0):
             warnings.warn("Data contains negative values. Exponential/Erlang/Weibull/Lognormal expect non-negative data.")
         self.n = len(self.data)
@@ -145,6 +152,11 @@ class DistributionFitter:
             })
         return pd.DataFrame(rows)
 
+    def get_frozen_distribution(self, name: str):
+        """Return the frozen scipy.stats distribution for a given distribution name."""
+        _, _, frozen, _ = self._estimate_params(name.lower())
+        return frozen
+
     def print_report(self):
         """Print a human-readable report for all fitted distributions."""
         if not self._results:
@@ -162,22 +174,21 @@ class DistributionFitter:
 
     def _fit_one(self, name: str) -> FitResult:
         """Fit one distribution and compute all three GOF tests."""
-        params, scipy_dist, frozen = self._estimate_params(name)
-        n_params = len(params)
+        params, scipy_dist, frozen, k_free = self._estimate_params(name)
 
         # Log-likelihood for AIC/BIC
         try:
-            log_lik = np.sum(frozen.logpdf(self.data))
+            log_lik = float(np.sum(frozen.logpdf(self.data)))
         except Exception:
             log_lik = -np.inf
-        aic = 2 * n_params - 2 * log_lik
-        bic = n_params * np.log(self.n) - 2 * log_lik
+        aic = float(2 * k_free - 2 * log_lik)
+        bic = float(k_free * np.log(self.n) - 2 * log_lik)
 
         # KS test
         ks_stat, ks_p = stats.kstest(self.data, frozen.cdf)
 
-        # Chi-square test
-        chi2_stat, chi2_p = self._chi2_test(frozen)
+        # Chi-square test (adjusting df for estimated parameters)
+        chi2_stat, chi2_p = self._chi2_test(frozen, k_free=k_free)
 
         # Anderson-Darling test
         ad_stat, ad_crit, ad_sig = self._ad_test(name, frozen)
@@ -185,11 +196,11 @@ class DistributionFitter:
         return FitResult(
             distribution=name,
             params=params,
-            ks_statistic=ks_stat,
-            ks_pvalue=ks_p,
-            chi2_statistic=chi2_stat,
-            chi2_pvalue=chi2_p,
-            ad_statistic=ad_stat,
+            ks_statistic=float(ks_stat),
+            ks_pvalue=float(ks_p),
+            chi2_statistic=float(chi2_stat),
+            chi2_pvalue=float(chi2_p),
+            ad_statistic=float(ad_stat),
             ad_critical_values=list(ad_crit),
             ad_significance_levels=list(ad_sig),
             aic=aic,
@@ -198,51 +209,55 @@ class DistributionFitter:
         )
 
     def _estimate_params(self, name: str):
-        """Return (params_dict, scipy_dist_class, frozen_dist)."""
+        """Return (params_dict, scipy_dist_class, frozen_dist, n_free_params)."""
         d = self.data
         if name == "exponential":
             loc, scale = stats.expon.fit(d, floc=0)
             rate = 1.0 / scale
             frozen = stats.expon(loc=loc, scale=scale)
-            return {"rate": round(rate, 6), "mean": round(scale, 6)}, stats.expon, frozen
+            return {"rate": round(float(rate), 6), "mean": round(float(scale), 6)}, stats.expon, frozen, 1
 
         elif name == "erlang":
             # Erlang is Gamma with integer k
             fit_alpha, fit_loc, fit_scale = stats.gamma.fit(d, floc=0)
             k = max(1, int(round(fit_alpha)))
-            scale = np.mean(d) / k
+            scale = float(np.mean(d) / k)
             frozen = stats.erlang(a=k, loc=0, scale=scale)
-            return {"k": k, "scale": round(scale, 6)}, stats.erlang, frozen
+            return {"k": int(k), "scale": round(scale, 6)}, stats.erlang, frozen, 2
 
         elif name == "weibull":
             c, loc, scale = stats.weibull_min.fit(d, floc=0)
             frozen = stats.weibull_min(c=c, loc=loc, scale=scale)
-            return {"shape": round(c, 6), "scale": round(scale, 6)}, stats.weibull_min, frozen
+            return {"shape": round(float(c), 6), "scale": round(float(scale), 6)}, stats.weibull_min, frozen, 2
 
         elif name == "lognormal":
             s, loc, scale = stats.lognorm.fit(d, floc=0)
-            mu = np.log(scale)
+            mu = float(np.log(scale))
             frozen = stats.lognorm(s=s, loc=loc, scale=scale)
-            return {"mu": round(mu, 6), "sigma": round(s, 6)}, stats.lognorm, frozen
+            return {"mu": round(mu, 6), "sigma": round(float(s), 6)}, stats.lognorm, frozen, 2
 
         elif name == "triangular":
             # scipy triangular: c is mode as fraction of [loc, loc+scale]
             c, loc, scale = stats.triang.fit(d)
-            mode = loc + c * scale
+            mode = float(loc + c * scale)
             frozen = stats.triang(c=c, loc=loc, scale=scale)
             return {
-                "min": round(loc, 6),
+                "min": round(float(loc), 6),
                 "mode": round(mode, 6),
-                "max": round(loc + scale, 6),
-            }, stats.triang, frozen
+                "max": round(float(loc + scale), 6),
+            }, stats.triang, frozen, 3
 
         else:
             raise ValueError(f"Unknown distribution: {name}")
 
-    def _chi2_test(self, frozen) -> tuple[float, float]:
-        """Perform chi-square GOF test with equal-probability bins."""
+    def _chi2_test(self, frozen, k_free: int = 0) -> tuple[float, float]:
+        """Perform chi-square GOF test with merged bins (expected >= 5)."""
         observed, bin_edges = np.histogram(self.data, bins=self.bins)
-        expected = np.diff(frozen.cdf(bin_edges)) * self.n
+        # Use (-inf, ..., +inf) outer edges so total expected probability = 1.0
+        edges_full = bin_edges.copy()
+        edges_full[0] = -np.inf
+        edges_full[-1] = np.inf
+        expected = np.diff(frozen.cdf(edges_full)) * self.n
         # Merge bins with expected < 5
         obs_merged, exp_merged = [], []
         obs_acc, exp_acc = 0.0, 0.0
@@ -264,25 +279,24 @@ class DistributionFitter:
         exp_arr = np.array(exp_merged)
         if len(obs_arr) < 2:
             return 0.0, 1.0
-        chi2 = np.sum((obs_arr - exp_arr) ** 2 / exp_arr)
-        df = max(1, len(obs_arr) - 1)
+        chi2 = np.sum((obs_arr - exp_arr) ** 2 / np.maximum(exp_arr, 1e-12))
+        df = max(1, len(obs_arr) - 1 - k_free)
         p = 1 - stats.chi2.cdf(chi2, df)
         return float(chi2), float(p)
 
     def _ad_test(self, name: str, frozen) -> tuple[float, list, list]:
-        """Anderson-Darling test. Uses scipy built-ins where available."""
-        # scipy has built-in AD for: norm, expon, logistic, gumbel, extreme1, weibull_min
+        """Anderson-Darling test. Uses scipy built-ins where available without deprecation warnings."""
         scipy_ad_map = {
             "exponential": "expon",
             "weibull": "weibull_min",
         }
         if name in scipy_ad_map:
             try:
-                result = stats.anderson(self.data, dist=scipy_ad_map[name])
-                # SciPy ≥1.17: result may carry pvalue instead of critical_values
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore", FutureWarning)
+                    result = stats.anderson(self.data, dist=scipy_ad_map[name])
                 if hasattr(result, "critical_values") and result.critical_values is not None:
-                    return result.statistic, result.critical_values, result.significance_level
-                # Fallback: use generic calculation below
+                    return float(result.statistic), list(result.critical_values), list(result.significance_level)
             except Exception:
                 pass
         # Generic AD calculation
@@ -291,7 +305,6 @@ class DistributionFitter:
         cdf_vals = np.clip(frozen.cdf(x_sorted), 1e-10, 1 - 1e-10)
         i = np.arange(1, n + 1)
         A2 = -n - np.sum((2 * i - 1) / n * (np.log(cdf_vals) + np.log(1 - cdf_vals[::-1])))
-        # Approximate critical values (standard)
         crit = np.array([3.857, 3.070, 2.492, 1.952, 1.591])
         sig = np.array([1.0, 2.5, 5.0, 10.0, 15.0])
         return float(A2), crit.tolist(), sig.tolist()

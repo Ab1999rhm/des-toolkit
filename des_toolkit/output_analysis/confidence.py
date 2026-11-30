@@ -104,3 +104,40 @@ class BatchMeansCI:
             "batch": np.arange(1, self.n_batches + 1),
             "batch_mean": batches.mean(axis=1),
         })
+
+
+class ReplicationCI:
+    """
+    Computes a t-based confidence interval from independent simulation replications
+    (e.g., 30 replications of a terminating or steady-state simulation).
+
+    Usage
+    -----
+    >>> ci = ReplicationCI(rep_kpis, confidence=0.95).compute()
+    >>> print(ci.summary())
+    """
+
+    def __init__(self, replication_values, confidence: float = 0.95):
+        self.data = np.asarray(replication_values, dtype=float)
+        self.confidence = confidence
+        if len(self.data) < 2:
+            raise ValueError(f"Need at least 2 replications to compute CI. Got {len(self.data)}.")
+
+    def compute(self) -> CIResult:
+        n = len(self.data)
+        mean = float(np.mean(self.data))
+        se = float(stats.sem(self.data))
+        df = n - 1
+        t_crit = float(stats.t.ppf((1 + self.confidence) / 2, df=df))
+        half = t_crit * se
+
+        return CIResult(
+            mean=mean,
+            ci_lower=float(mean - half),
+            ci_upper=float(mean + half),
+            half_width=float(half),
+            std_err=se,
+            n_batches=n,
+            batch_size=1,
+            confidence=self.confidence,
+        )

@@ -48,3 +48,38 @@ def test_exponential_data_passes_ks(exp_data):
     r = f.fit("exponential")
     # Exponential data should fit exponential well
     assert r.ks_pvalue > 0.05, f"KS p={r.ks_pvalue} too low for exponential data"
+
+
+def test_nan_handling_and_frozen_dist():
+    rng = np.random.default_rng(7)
+    data = np.append(rng.exponential(scale=3.0, size=100), [np.nan, np.nan])
+    with pytest.warns(UserWarning):
+        f = DistributionFitter(data)
+    assert f.n == 100
+    frozen = f.get_frozen_distribution("exponential")
+    assert 0 <= frozen.cdf(3.0) <= 1
+
+
+def test_crn_streams_synchronization():
+    from des_toolkit.input_modeling import CRNStreams
+    crn = CRNStreams(base_seed=42)
+    s1 = crn.stream("arrivals")
+    s2 = crn.stream("service")
+    a1 = s1.exponential(rate=0.5, size=10)
+    b1 = s2.weibull(shape=2.0, scale=5.0, size=10)
+    assert not np.allclose(a1, b1)
+
+    crn.reset_all()
+    a2 = crn.stream("arrivals").exponential(rate=0.5, size=10)
+    assert np.allclose(a1, a2)
+
+
+def test_time_varying_arrival_rate():
+    from des_toolkit.input_modeling import TimeVaryingArrivalRate
+    rng = np.random.default_rng(8)
+    arrivals = rng.uniform(0, 24, 240)
+    tv = TimeVaryingArrivalRate(arrivals, horizon=24.0, n_intervals=24)
+    df = tv.piecewise_rates()
+    assert len(df) == 24
+    assert df["count"].sum() == 240
+    assert len(tv.peak_hours(3)) == 3

@@ -18,11 +18,11 @@ A reusable Python package + Streamlit dashboard built by **Group 6** and used by
 git clone https://github.com/your-org/des-toolkit.git
 cd des-toolkit
 
-# 2. Install dependencies
-pip install -r requirements.txt
+# 2. Install package and dependencies (editable install lets other repos import des_toolkit)
+pip install -e .
 
 # 3. Launch the dashboard
-streamlit run app.py
+python -m streamlit run app.py
 
 # 4. Or use the Python API directly
 python -c "

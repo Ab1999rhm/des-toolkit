@@ -10,6 +10,6 @@ Input Modeling Module (Chapter 3)
 
 from .fitter import DistributionFitter
 from .arrival_rate import TimeVaryingArrivalRate
-from .variate_gen import VariateGenerator
+from .variate_gen import VariateGenerator, CRNStreams
 
-__all__ = ["DistributionFitter", "TimeVaryingArrivalRate", "VariateGenerator"]
+__all__ = ["DistributionFitter", "TimeVaryingArrivalRate", "VariateGenerator", "CRNStreams"]

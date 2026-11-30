@@ -48,14 +48,18 @@ class WarmupDetector:
     def detect(self) -> int:
         """
         Returns the index after which the series is considered in steady state.
-        Uses the point where the moving average first stabilizes (within 5% of its terminal mean).
+        Uses the point where the moving average stabilizes within tolerance
+        of its terminal mean.
         """
         ma = self._moving_average()
-        terminal_mean = np.mean(ma[self.n // 2 :])
-        tolerance = 0.05 * abs(terminal_mean) if terminal_mean != 0 else 1e-6
+        tail = ma[self.n // 2 :]
+        terminal_mean = float(np.mean(tail))
+        terminal_std = float(np.std(tail, ddof=1)) if len(tail) > 1 else 0.0
+        tolerance = max(0.05 * abs(terminal_mean), 2.0 * terminal_std, 1e-6)
 
+        scan_limit = int(self.n * 0.75)
         warmup = 0
-        for i in range(len(ma)):
+        for i in range(scan_limit):
             if abs(ma[i] - terminal_mean) > tolerance:
                 warmup = i + 1
 

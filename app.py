@@ -18,7 +18,7 @@ Pages:
 
 import sys
 import os
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
+sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
 
 import streamlit as st
 import numpy as np
@@ -26,11 +26,10 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 from scipy import stats
-from io import StringIO
 
 from des_toolkit.input_modeling import DistributionFitter, TimeVaryingArrivalRate, VariateGenerator
 from des_toolkit.output_analysis import (
-    WarmupDetector, BatchMeansCI, PairedTTest,
+    WarmupDetector, BatchMeansCI, ReplicationCI, PairedTTest,
     ReplicationsCalculator, GEHValidator, ResponseSurface,
 )
 
@@ -91,7 +90,23 @@ def csv_to_array(uploaded_file, col: str) -> np.ndarray:
     if col not in df.columns:
         st.error(f"Column '{col}' not found. Available: {list(df.columns)}")
         return np.array([])
-    return df[col].dropna().values.astype(float)
+    return pd.to_numeric(df[col], errors="coerce").dropna().values.astype(float)
+
+
+def load_series_widget(key_prefix: str, label: str, default_text: str) -> np.ndarray:
+    """Reusable widget allowing either pasted numbers or CSV column upload."""
+    mode = st.radio(f"{label} — Input method", ["Paste numbers", "Upload CSV"],
+                    horizontal=True, key=f"{key_prefix}_mode")
+    if mode == "Paste numbers":
+        raw = st.text_area(label, default_text, key=f"{key_prefix}_text")
+        return parse_data_input(raw) if raw.strip() else np.array([])
+    f = st.file_uploader(f"Upload CSV for {label}", type=["csv"], key=f"{key_prefix}_csv")
+    if f:
+        df_prev = pd.read_csv(f)
+        f.seek(0)
+        col = st.selectbox("Select numeric column", df_prev.columns, key=f"{key_prefix}_col")
+        return csv_to_array(f, col)
+    return np.array([])
 
 
 def sample_data_expander(label="📋 Use sample data instead"):
@@ -165,7 +180,7 @@ elif page == "📈 Distribution Fitting":
 
     # ── Data input ──
     st.subheader("1. Load Data")
-    input_method = st.radio("Input method", ["Paste numbers", "Upload CSV"], horizontal=True)
+    input_method = st.radio("Input method", ["Paste numbers", "Upload CSV", "Use sample data"], horizontal=True)
     data = None
 
     if input_method == "Paste numbers":
@@ -174,7 +189,7 @@ elif page == "📈 Distribution Fitting":
         if raw.strip():
             data = parse_data_input(raw)
 
-    else:
+    elif input_method == "Upload CSV":
         f = st.file_uploader("Upload CSV", type=["csv"])
         if f:
             df_preview = pd.read_csv(f)
@@ -183,9 +198,8 @@ elif page == "📈 Distribution Fitting":
             col_name = st.selectbox("Select column", df_preview.columns)
             data = csv_to_array(f, col_name)
 
-    sample = sample_data_expander()
-    if sample is not None and data is None:
-        data = sample
+    else:
+        data = sample_data_expander("📋 Sample Data Settings")
 
     if data is None or len(data) == 0:
         st.info("👆 Load data above to begin.")
@@ -254,7 +268,7 @@ elif page == "📈 Distribution Fitting":
         colors = px.colors.qualitative.Set1
         for idx, (name, r) in enumerate(results.items()):
             try:
-                _, _, frozen = fitter._estimate_params(name)
+                frozen = fitter.get_frozen_distribution(name)
                 y_pdf = frozen.pdf(x_range)
                 fig.add_trace(go.Scatter(x=x_range, y=y_pdf, name=name.capitalize(),
                                          line=dict(width=2, color=colors[idx % len(colors)])))
@@ -268,7 +282,7 @@ elif page == "📈 Distribution Fitting":
 
         # QQ plot for best
         st.subheader(f"5. Q-Q Plot — {best.distribution.capitalize()}")
-        _, _, frozen_best = fitter._estimate_params(best.distribution)
+        frozen_best = fitter.get_frozen_distribution(best.distribution)
         sorted_data = np.sort(data)
         n = len(sorted_data)
         probs = (np.arange(1, n + 1) - 0.5) / n
@@ -297,14 +311,16 @@ elif page == "⏱️ Time-Varying Arrivals":
     st.title("⏱️ Time-Varying Arrival Rate")
     st.caption("Estimate λ(t) from raw arrival timestamps (e.g., patient arrivals, ship dockings).")
 
-    raw = st.text_area("Paste arrival times (comma or newline separated, e.g. hours of day):",
-                       "0.1,0.5,1.2,1.8,2.1,3.3,4.5,5.1,6.0,7.2,8.1,8.9,9.5,10.0,11.1,12.3,13.0,14.5,15.2,16.0,17.1,18.5,19.0,20.2,21.5,22.0,23.1")
+    arrivals = load_series_widget(
+        "tv_arr",
+        "Arrival timestamps (e.g. hours of day)",
+        "0.1,0.5,1.2,1.8,2.1,3.3,4.5,5.1,6.0,7.2,8.1,8.9,9.5,10.0,11.1,12.3,13.0,14.5,15.2,16.0,17.1,18.5,19.0,20.2,21.5,22.0,23.1",
+    )
     horizon = st.number_input("Horizon (same unit as arrival times, e.g. 24 for hours):", min_value=1.0, value=24.0)
     n_intervals = st.slider("Number of intervals", 4, 48, 24)
     smooth = st.checkbox("Show smoothed (KDE) rate", value=True)
 
     if st.button("▶ Estimate Arrival Rates", type="primary"):
-        arrivals = parse_data_input(raw)
         if len(arrivals) == 0:
             st.error("No valid arrivals parsed.")
             st.stop()
@@ -345,12 +361,14 @@ elif page == "🔥 Warm-up Detection":
     st.title("🔥 Warm-up Detection")
     st.caption("Welch's moving-average method — identifies where your simulation reaches steady state.")
 
-    raw = st.text_area("Paste time-series observations (one per line or comma-separated):",
-                       placeholder="e.g. queue lengths over time: 0,2,8,15,12,10,9,8,8,7,8,9,8,7...")
+    data = load_series_widget(
+        "warmup",
+        "Time-series observations (e.g. queue lengths over time)",
+        "0, 2, 8, 15, 22, 18, 14, 12, 10, 9, 10, 8, 9, 11, 10, 9, 10, 10, 9, 11, 10, 9, 10, 10",
+    )
     window = st.slider("Moving average window", 3, 50, 10)
 
     if st.button("▶ Detect Warm-up", type="primary"):
-        data = parse_data_input(raw)
         if len(data) < 10:
             st.error("Need at least 10 observations.")
             st.stop()
@@ -394,24 +412,42 @@ elif page == "🔥 Warm-up Detection":
 # PAGE: CONFIDENCE INTERVALS
 # ══════════════════════════════════════════════════════════════════
 elif page == "📊 Confidence Intervals":
-    st.title("📊 Confidence Intervals (Batch Means)")
-    st.caption("Estimates the mean KPI and its confidence interval from simulation output using batch means.")
+    st.title("📊 Confidence Intervals")
+    st.caption("Compute confidence intervals for simulation KPIs — either from independent replications (e.g. 30 runs) or a long steady-state run (batch means).")
 
-    raw = st.text_area("Paste steady-state observations (after warm-up removed):",
-                       placeholder="e.g. waiting times from each replication...")
-    col_a, col_b = st.columns(2)
-    n_batches = col_a.slider("Number of batches", 5, 50, 25)
-    confidence = col_b.select_slider("Confidence level", [0.90, 0.95, 0.99], value=0.95)
+    ci_mode = st.radio(
+        "Analysis mode",
+        ["Independent Replications (e.g. 30 runs)", "Steady-State Batch Means (long time-series)"],
+        horizontal=True,
+    )
+    data = load_series_widget(
+        "ci_data",
+        "KPI observations",
+        "12.1, 11.8, 12.5, 11.9, 12.3, 12.0, 11.7, 12.4, 12.2, 11.6, 12.1, 12.3, 11.9, 12.0, 12.4",
+    )
+
+    if ci_mode.startswith("Steady-State"):
+        col_a, col_b = st.columns(2)
+        n_batches = col_a.slider("Number of batches", 5, 50, 25)
+        confidence = col_b.select_slider("Confidence level", [0.90, 0.95, 0.99], value=0.95)
+    else:
+        n_batches = None
+        confidence = st.select_slider("Confidence level", [0.90, 0.95, 0.99], value=0.95)
 
     if st.button("▶ Compute CI", type="primary"):
-        data = parse_data_input(raw)
-        if len(data) < n_batches * 2:
-            st.error(f"Need at least {n_batches * 2} observations for {n_batches} batches. Got {len(data)}.")
-            st.stop()
-
-        bm = BatchMeansCI(data, n_batches=n_batches, confidence=confidence)
-        result = bm.compute()
-        df_batches = bm.batch_means_series()
+        if ci_mode.startswith("Steady-State"):
+            if len(data) < n_batches * 2:
+                st.error(f"Need at least {n_batches * 2} observations for {n_batches} batches. Got {len(data)}.")
+                st.stop()
+            bm = BatchMeansCI(data, n_batches=n_batches, confidence=confidence)
+            result = bm.compute()
+            df_batches = bm.batch_means_series()
+        else:
+            if len(data) < 2:
+                st.error(f"Need at least 2 replication values. Got {len(data)}.")
+                st.stop()
+            result = ReplicationCI(data, confidence=confidence).compute()
+            df_batches = pd.DataFrame({"batch": np.arange(1, len(data) + 1), "batch_mean": data})
 
         col1, col2, col3, col4 = st.columns(4)
         col1.metric("Mean", f"{result.mean:.4f}")
@@ -420,13 +456,14 @@ elif page == "📊 Confidence Intervals":
         col4.metric("Half-width ±", f"{result.half_width:.4f}")
 
         fig = go.Figure()
+        x_label = "Batch" if ci_mode.startswith("Steady-State") else "Replication"
         fig.add_trace(go.Bar(x=df_batches["batch"], y=df_batches["batch_mean"],
-                             name="Batch mean", marker_color="steelblue"))
+                             name=f"{x_label} mean", marker_color="steelblue"))
         fig.add_hline(y=result.mean, line_color="orange", line_dash="dash", annotation_text="Grand mean")
-        fig.add_hline(y=result.ci_lower, line_color="green", line_dash="dot", annotation_text=f"CI lower")
-        fig.add_hline(y=result.ci_upper, line_color="green", line_dash="dot", annotation_text=f"CI upper")
-        fig.update_layout(title="Batch Means with Confidence Interval",
-                          xaxis_title="Batch", yaxis_title="Batch Mean", height=400)
+        fig.add_hline(y=result.ci_lower, line_color="green", line_dash="dot", annotation_text="CI lower")
+        fig.add_hline(y=result.ci_upper, line_color="green", line_dash="dot", annotation_text="CI upper")
+        fig.update_layout(title=f"{x_label} Values with Confidence Interval",
+                          xaxis_title=x_label, yaxis_title="KPI Value", height=400)
         st.plotly_chart(fig, use_container_width=True)
         st.code(result.summary())
 
@@ -439,17 +476,17 @@ elif page == "⚖️ Scenario Comparison":
     st.caption("Compare two simulation scenarios across matched replications.")
 
     col_a, col_b = st.columns(2)
-    label_a = col_a.text_input("Scenario A label", "Baseline")
-    label_b = col_b.text_input("Scenario B label", "New Policy")
-    raw_a = col_a.text_area(f"KPI values for {label_a} (one per replication):",
-                             "12.3,11.8,13.1,12.5,11.9,12.7,12.0,13.3,11.5,12.8")
-    raw_b = col_b.text_area(f"KPI values for {label_b} (one per replication):",
-                             "9.1,8.5,9.8,8.9,9.3,8.7,9.0,10.1,8.4,9.2")
+    with col_a:
+        label_a = st.text_input("Scenario A label", "Baseline")
+        a = load_series_widget("pair_a", f"KPI values for {label_a}",
+                               "12.3,11.8,13.1,12.5,11.9,12.7,12.0,13.3,11.5,12.8")
+    with col_b:
+        label_b = st.text_input("Scenario B label", "New Policy")
+        b = load_series_widget("pair_b", f"KPI values for {label_b}",
+                               "9.1,8.5,9.8,8.9,9.3,8.7,9.0,10.1,8.4,9.2")
     confidence = st.select_slider("Confidence level", [0.90, 0.95, 0.99], value=0.95)
 
     if st.button("▶ Run Paired t-test", type="primary"):
-        a = parse_data_input(raw_a)
-        b = parse_data_input(raw_b)
         if len(a) != len(b) or len(a) == 0:
             st.error(f"Both scenarios must have equal number of replications. Got {len(a)} vs {len(b)}.")
             st.stop()
@@ -487,15 +524,17 @@ elif page == "🔁 Replications Calculator":
     st.title("🔁 Replications Calculator")
     st.caption("How many simulation runs do you need for a desired confidence interval width?")
 
-    raw = st.text_area("Paste pilot-run KPI values (at least 5 replications):",
-                       "12.3,11.8,13.1,12.5,11.9,12.7,12.0,13.3,11.5,12.8")
+    pilot = load_series_widget(
+        "reps_pilot",
+        "Pilot-run KPI values (at least 5 replications)",
+        "12.3,11.8,13.1,12.5,11.9,12.7,12.0,13.3,11.5,12.8",
+    )
     col_a, col_b, col_c = st.columns(3)
     target_hw = col_a.number_input("Target half-width", min_value=0.001, value=0.5, format="%.3f")
     confidence = col_b.select_slider("Confidence level", [0.90, 0.95, 0.99], value=0.95)
     relative = col_c.checkbox("Relative (% of mean)")
 
     if st.button("▶ Calculate", type="primary"):
-        pilot = parse_data_input(raw)
         if len(pilot) < 5:
             st.error("Need at least 5 pilot replications.")
             st.stop()
@@ -542,12 +581,12 @@ elif page == "✅ GEH Validation":
     st.caption("Compare simulated counts against real observed counts to validate your model.")
 
     col_a, col_b = st.columns(2)
-    raw_sim = col_a.text_area("Simulated counts:", "105,98,112,87,95,120,103,88,110,99")
-    raw_obs = col_b.text_area("Observed (real) counts:", "100,95,108,90,98,115,100,92,105,97")
+    with col_a:
+        sim = load_series_widget("geh_sim", "Simulated counts", "105,98,112,87,95,120,103,88,110,99")
+    with col_b:
+        obs = load_series_widget("geh_obs", "Observed (real) counts", "100,95,108,90,98,115,100,92,105,97")
 
     if st.button("▶ Validate", type="primary"):
-        sim = parse_data_input(raw_sim)
-        obs = parse_data_input(raw_obs)
         if len(sim) != len(obs) or len(sim) == 0:
             st.error(f"Must have equal length. Got {len(sim)} vs {len(obs)}.")
             st.stop()

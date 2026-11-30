@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "des-toolkit"
+version = "0.1.0"
+description = "Calibration and Output Analysis Toolkit for Discrete-Event Simulation (Group 6)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.11",
+    "pandas>=2.0",
+    "streamlit>=1.32",
+    "plotly>=5.18",
+    "statsmodels>=0.14",
+]
+
+[tool.setuptools.packages.find]
+include = ["des_toolkit*"]

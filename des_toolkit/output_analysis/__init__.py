@@ -10,7 +10,7 @@ Output Analysis Module (Chapter 8)
 """
 
 from .warmup import WarmupDetector
-from .confidence import BatchMeansCI
+from .confidence import BatchMeansCI, ReplicationCI
 from .hypothesis import PairedTTest, ReplicationsCalculator
 from .validation import GEHValidator
 from .optimization import ResponseSurface
@@ -18,6 +18,7 @@ from .optimization import ResponseSurface
 __all__ = [
     "WarmupDetector",
     "BatchMeansCI",
+    "ReplicationCI",
     "PairedTTest",
     "ReplicationsCalculator",
     "GEHValidator",

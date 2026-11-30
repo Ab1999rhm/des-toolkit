@@ -72,3 +72,43 @@ class VariateGenerator:
             return self.triangular(low=p["min"], mode=p["mode"], high=p["max"], size=size)
         else:
             raise ValueError(f"Unknown distribution: {name}")
+
+
+class CRNStreams:
+    """
+    Manages independent, synchronized Common Random Number (CRN) streams.
+
+    In DES, each stochastic source (e.g., 'arrivals', 'triage_time', 'service_time')
+    should have its own independent RNG stream so that scenario changes in one
+    process do not desynchronize random numbers in another.
+
+    Usage
+    -----
+    >>> crn = CRNStreams(base_seed=42)
+    >>> arrivals_gen = crn.stream("arrivals")
+    >>> service_gen = crn.stream("service")
+    >>> # Reset all streams before running Scenario B:
+    >>> crn.reset_all()
+    """
+
+    def __init__(self, base_seed: int = 42):
+        self.base_seed = base_seed
+        self._streams: dict[str, VariateGenerator] = {}
+        self._stream_names: list[str] = []
+
+    def stream(self, name: str) -> VariateGenerator:
+        """Get or create a named independent VariateGenerator stream."""
+        if name not in self._streams:
+            # Deterministic child seed derived from base_seed and stream index
+            idx = len(self._stream_names)
+            self._stream_names.append(name)
+            ss = np.random.SeedSequence(self.base_seed)
+            child_seed = int(ss.spawn(idx + 1)[-1].generate_state(1)[0])
+            self._streams[name] = VariateGenerator(seed=child_seed)
+        return self._streams[name]
+
+    def reset_all(self):
+        """Reset all streams back to their initial seeds for the next scenario."""
+        for gen in self._streams.values():
+            gen.reset()
+
