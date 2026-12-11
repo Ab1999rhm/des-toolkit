@@ -110,3 +110,37 @@ def test_kpi_validator():
     res = KPIValidator(reps, benchmark=14.0, tolerance_pct=10.0).compute()
     assert res.within_tolerance is True
     assert res.rel_error_pct < 5.0
+
+
+def test_response_surface_multifactor_minimize_and_maximize():
+    grid_x1, grid_x2 = np.meshgrid([1.0, 3.0, 5.0, 7.0], [2.0, 4.0, 6.0, 8.0])
+    x1 = grid_x1.ravel()
+    x2 = grid_x2.ravel()
+
+    # Bowl minimum at (x1=4, x2=6) -> y = 10
+    y_min = (x1 - 4.0) ** 2 + (x2 - 6.0) ** 2 + 10.0
+    rs_min = ResponseSurface({"servers": x1, "beds": x2}, y_min, minimize_response=True)
+    res_min = rs_min.fit_and_optimize()
+    assert res_min.r_squared > 0.99
+    assert res_min.minimized is True
+    assert abs(res_min.optimal_inputs["servers"] - 4.0) < 0.05
+    assert abs(res_min.optimal_inputs["beds"] - 6.0) < 0.05
+    assert abs(res_min.optimal_response - 10.0) < 0.05
+
+    with pytest.raises(NotImplementedError):
+        rs_min.prediction_df()
+
+    # Peak maximum at (x1=3, x2=5) -> y = 50
+    y_max = -((x1 - 3.0) ** 2) - (x2 - 5.0) ** 2 + 50.0
+    rs_max = ResponseSurface({"servers": x1, "beds": x2}, y_max, minimize_response=False)
+    res_max = rs_max.fit_and_optimize()
+    assert res_max.r_squared > 0.99
+    assert res_max.minimized is False
+    assert abs(res_max.optimal_inputs["servers"] - 3.0) < 0.05
+    assert abs(res_max.optimal_inputs["beds"] - 5.0) < 0.05
+    assert abs(res_max.optimal_response - 50.0) < 0.05
+
+
+def test_response_surface_length_mismatch_raises():
+    with pytest.raises(ValueError, match="same number of rows"):
+        ResponseSurface({"x1": [1.0, 2.0, 3.0]}, [10.0, 20.0])
