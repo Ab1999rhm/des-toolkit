@@ -31,6 +31,8 @@ pg = st.navigation(
         "Input Modeling": [
             st.Page("app_pages/distribution_fitting.py", title="Distribution Fitting", icon=":material/analytics:"),
             st.Page("app_pages/time_varying_arrivals.py", title="Time-Varying Arrivals", icon=":material/schedule:"),
+            st.Page("app_pages/data_validation.py",title="Data Validation",icon=":material/fact_check:",
+),
         ],
         "Output Analysis": [
             st.Page("app_pages/warmup_detection.py", title="Warm-up Detection", icon=":material/timeline:"),
