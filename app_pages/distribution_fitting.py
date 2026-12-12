@@ -5,7 +5,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from des_toolkit.dashboard.ui import PALETTE, csv_to_array, generate_sample_data, parse_data_input, style_plotly_fig
+from des_toolkit.dashboard.ui import PALETTE, generate_sample_data, load_series_widget, style_plotly_fig
 from des_toolkit.input_modeling import DistributionFitter
 
 st.title("Distribution fitting")
@@ -13,31 +13,8 @@ st.caption("Fit Exponential, Erlang, Weibull, Lognormal, and Triangular distribu
 
 with st.container(border=True):
     st.subheader("1. Load input data", anchor=False)
-    input_method = st.segmented_control(
-        "Input method",
-        options=["Paste numbers", "Upload CSV", "Use sample data"],
-        default="Paste numbers",
-        label_visibility="collapsed",
-    )
-
-    data = np.array([], dtype=float)
-    if input_method == "Paste numbers":
-        raw = st.text_area(
-            "Observations (comma, space, or newline separated)",
-            "2.3, 1.1, 5.4, 0.8, 3.2, 4.1, 0.5, 6.7, 2.9, 1.3, 3.8, 1.9, 4.4, 2.1, 0.9",
-            height=100,
-        )
-        if raw.strip():
-            data = parse_data_input(raw)
-    elif input_method == "Upload CSV":
-        f = st.file_uploader("Upload CSV file", type=["csv"])
-        if f is not None:
-            df_preview = pd.read_csv(f)
-            f.seek(0)
-            st.dataframe(df_preview.head(), width="stretch")
-            col_name = st.selectbox("Select numeric column", df_preview.columns)
-            data = csv_to_array(f, col_name)
-    else:
+    use_sample = st.toggle("Use generated sample data instead", value=False, key="fit_use_sample")
+    if use_sample:
         c1, c2 = st.columns([2, 1])
         kind = c1.selectbox(
             "Sample distribution",
@@ -45,6 +22,12 @@ with st.container(border=True):
         )
         n = c2.slider("Sample size", 50, 2000, 300)
         data = generate_sample_data(kind, n)
+    else:
+        data = load_series_widget(
+            "fit",
+            "Observations (comma, space, or newline separated)",
+            "2.3, 1.1, 5.4, 0.8, 3.2, 4.1, 0.5, 6.7, 2.9, 1.3, 3.8, 1.9, 4.4, 2.1, 0.9",
+        )
 
 if len(data) < 5:
     st.info("Load at least 5 numeric observations above to run distribution fitting.", icon=":material/info:")

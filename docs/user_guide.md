@@ -28,12 +28,19 @@ Open the URL printed in your terminal (usually `http://localhost:8501`).
 
 ## 2. Dashboard & Python API Reference (Inputs → Steps → Expected Outputs)
 
+### Start here: the Data page (upload once)
+- Open **Data** in the sidebar and upload one or more CSV files (real data, simulation output, observed counts).
+- Every column is validated as soon as you upload: missing values, non-numeric text, infinite values, negative values, and too few observations. Each column gets a status of **OK**, **Issues** or **Not numeric**, and you can view the invalid rows.
+- Turn on **Negative values are allowed** for KPIs that can legitimately be negative (e.g. differences, profit).
+- Files stay loaded for your browser session. On every tool page, pick **Uploaded data**, then choose the dataset and column. Invalid rows are skipped automatically and the page tells you how many.
+- You can still **Paste numbers**, or **Upload CSV** directly on a tool page; files uploaded there are saved too and show up on the other pages.
+
 ### Tool 1: Distribution Fitting
 **Purpose:** Fit probability distributions to observed inter-arrival or service-time data and test goodness of fit.
 
 - **Input:**
   - **Minimum 5 numeric observations** with non-zero variance (e.g., inter-arrival times in minutes: `2.3, 1.1, 5.4, ...`).
-  - Accepted via: **Paste numbers** (comma/space/newline separated), **Upload CSV** (select the numeric column), or **Use sample data**.
+  - Accepted via: **Uploaded data** (from the Data page), **Paste numbers** (comma/space/newline separated), **Upload CSV** (select the numeric column), or the **Use generated sample data** toggle.
   - **Settings:** Select any subset of `exponential`, `erlang`, `weibull`, `lognormal`, `triangular`, and choose histogram bin count (default $\sqrt{n}$).
 - **Steps (UI):**
   1. Open **Distribution Fitting** in the sidebar.

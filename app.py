@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
 
 import streamlit as st
 
-from des_toolkit.dashboard.ui import apply_des_background
+from des_toolkit.dashboard.ui import apply_des_background, workspace_sidebar_status
 
 st.set_page_config(
     page_title="DES Analysis Toolkit",
@@ -27,12 +27,11 @@ pg = st.navigation(
     {
         "Overview": [
             st.Page("app_pages/home.py", title="Home", icon=":material/home:", default=True),
+            st.Page("app_pages/data.py", title="Data", icon=":material/upload_file:"),
         ],
         "Input Modeling": [
             st.Page("app_pages/distribution_fitting.py", title="Distribution Fitting", icon=":material/analytics:"),
             st.Page("app_pages/time_varying_arrivals.py", title="Time-Varying Arrivals", icon=":material/schedule:"),
-            st.Page("app_pages/data_validation.py",title="Data Validation",icon=":material/fact_check:",
-),
         ],
         "Output Analysis": [
             st.Page("app_pages/warmup_detection.py", title="Warm-up Detection", icon=":material/timeline:"),
@@ -46,6 +45,7 @@ pg = st.navigation(
 )
 
 with st.sidebar:
+    workspace_sidebar_status()
     st.caption("DES Analysis Toolkit · v0.1.0")
 
 pg.run()

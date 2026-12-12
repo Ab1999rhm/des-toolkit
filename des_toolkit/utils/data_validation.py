@@ -89,3 +89,47 @@ def validate_numeric_data(
         "counts": counts,
         "errors": errors,
     }
+
+
+def is_numeric_column(values, threshold=0.5):
+    """Return True if at least `threshold` of the non-missing values parse as numbers."""
+    raw = pd.Series(values)
+    present = raw.dropna()
+    if present.empty:
+        return False
+    parsed = pd.to_numeric(present, errors="coerce")
+    return float(parsed.notna().mean()) >= threshold
+
+
+def validate_dataframe(df, min_observations=5, allow_negative=False):
+    """
+    Validate every column of a DataFrame.
+
+    Returns one row per column with the counts from `validate_numeric_data`
+    and a Status of "OK", "Issues" or "Not numeric".
+    """
+    rows = []
+    for col in df.columns:
+        numeric = is_numeric_column(df[col])
+        res = validate_numeric_data(
+            df[col],
+            min_observations=min_observations,
+            allow_negative=allow_negative,
+        )
+        if not numeric:
+            status = "Not numeric"
+        elif res["is_valid"]:
+            status = "OK"
+        else:
+            status = "Issues"
+        rows.append({
+            "Column": str(col),
+            "Status": status,
+            "Rows": res["total_rows"],
+            "Valid": res["valid_count"],
+            "Missing": res["counts"]["missing"],
+            "Non-numeric": res["counts"]["non_numeric"],
+            "Infinite": res["counts"]["non_finite"],
+            "Negative": res["counts"]["negative"],
+        })
+    return pd.DataFrame(rows)

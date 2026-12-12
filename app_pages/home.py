@@ -24,6 +24,7 @@ with col_left:
             """
 | Module | Purpose |
 |---|---|
+| **Data** | Upload CSVs once, validate every column, reuse them on all pages |
 | **Distribution fitting** | Fit Exponential, Erlang, Weibull, Lognormal, Triangular with KS, Chi-Square & AD tests |
 | **Time-varying arrivals** | Estimate non-stationary arrival rates λ(t) from timestamps |
 | **Warm-up detection** | Identify transient period via Welch's moving-average method |
@@ -40,8 +41,8 @@ with col_right:
         st.subheader("Quick start", anchor=False)
         st.markdown(
             """
-1. Pick a tool from the **sidebar navigation**.
-2. **Paste numbers** or **upload a CSV** column.
+1. Upload your CSV files once on the **Data** page. They are checked right away.
+2. Pick a tool from the **sidebar navigation** and choose **Uploaded data** (or paste numbers).
 3. Adjust parameters and click **Run**.
 4. **Download** fitted tables or validation CSVs for your report.
 """

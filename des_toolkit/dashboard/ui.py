@@ -8,6 +8,8 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+from des_toolkit.dashboard import data_store as ds
+
 
 # Unified accessible high-contrast palette on dark (#0b1120 / #111c33) surfaces
 PALETTE = {
@@ -108,28 +110,82 @@ def csv_to_array(uploaded_file, col: str) -> np.ndarray:
     return pd.to_numeric(df[col], errors="coerce").dropna().values.astype(float)
 
 
+_WORKSPACE = "Uploaded data"
+_PASTE = "Paste numbers"
+_UPLOAD = "Upload CSV"
+
+
+def _upload_to_workspace(key_prefix: str, label: str):
+    """File uploader that adds the file to the shared workspace. Returns the dataset name or None."""
+    f = st.file_uploader(
+        f"Upload CSV for {label}",
+        type=["csv"],
+        key=f"{key_prefix}_csv",
+        help="The file is validated and saved, so other pages can use it without uploading again.",
+    )
+    if f is None:
+        return None
+    try:
+        name, added = ds.ingest_upload(f)
+    except ValueError as e:
+        st.error(str(e), icon=":material/error:")
+        return None
+    if added:
+        st.toast(f"Saved '{name}' to your data. Other pages can use it now.", icon=":material/check_circle:")
+    return name
+
+
+def _column_picker(key_prefix: str, dataset: str) -> np.ndarray:
+    """Pick a numeric column from a stored dataset and return its cleaned values."""
+    cols = ds.numeric_columns(dataset)
+    if not cols:
+        st.warning(f"'{dataset}' has no numeric columns.", icon=":material/warning:")
+        return np.array([], dtype=float)
+    col = st.selectbox("Column", cols, key=f"{key_prefix}_col_{dataset}")
+    values, result = ds.column_values(dataset, col)
+    dropped = result["total_rows"] - len(values)
+    if dropped:
+        details = ", ".join(
+            f"{n} {k.replace('_', '-')}" for k, n in result["counts"].items()
+            if n and (k != "negative" or not ds.get_dataset(dataset)["allow_negative"])
+        )
+        st.warning(
+            f"Using {len(values)} of {result['total_rows']} rows. Removed {dropped} invalid value(s): {details}. "
+            "See the **Data** page for details.",
+            icon=":material/warning:",
+        )
+    else:
+        st.caption(f"{len(values)} valid values · passed validation")
+    return values
+
+
 def load_series_widget(key_prefix: str, label: str, default_text: str) -> np.ndarray:
-    """Reusable input widget allowing pasted numbers or CSV column upload."""
+    """
+    Reusable input widget. Offers, in order: data already uploaded on the Data page
+    (or any other page), pasted numbers, or a new CSV upload, which is saved for reuse.
+    """
+    datasets = ds.list_datasets()
+    options = ([_WORKSPACE] if datasets else []) + [_PASTE, _UPLOAD]
+    mode_key = f"{key_prefix}_mode"
+    if st.session_state.get(mode_key) not in options:
+        st.session_state.pop(mode_key, None)
     mode = st.segmented_control(
         f"{label} source",
-        options=["Paste numbers", "Upload CSV"],
-        default="Paste numbers",
-        key=f"{key_prefix}_mode",
+        options=options,
+        default=options[0],
+        key=mode_key,
         label_visibility="collapsed",
-    )
-    if mode == "Upload CSV":
-        f = st.file_uploader(
-            f"Upload CSV for {label}",
-            type=["csv"],
-            key=f"{key_prefix}_csv",
-            help="Upload a .csv file containing at least one numeric column.",
-        )
-        if f is not None:
-            df_prev = pd.read_csv(f)
-            f.seek(0)
-            col = st.selectbox("Select numeric column", df_prev.columns, key=f"{key_prefix}_col")
-            return csv_to_array(f, col)
-        return np.array([], dtype=float)
+    ) or options[0]
+
+    if mode == _WORKSPACE:
+        dataset = st.selectbox("Dataset", datasets, key=f"{key_prefix}_dataset")
+        return _column_picker(key_prefix, dataset)
+
+    if mode == _UPLOAD:
+        dataset = _upload_to_workspace(key_prefix, label)
+        if dataset is None:
+            return np.array([], dtype=float)
+        return _column_picker(key_prefix, dataset)
 
     raw = st.text_area(
         label,
@@ -139,6 +195,41 @@ def load_series_widget(key_prefix: str, label: str, default_text: str) -> np.nda
         help="Enter numbers separated by commas, spaces, or new lines.",
     )
     return parse_data_input(raw) if raw.strip() else np.array([], dtype=float)
+
+
+def load_table_widget(key_prefix: str, sample_df: pd.DataFrame, label: str = "table") -> pd.DataFrame:
+    """Pick a whole table: an uploaded dataset, a new CSV upload, or the sample table."""
+    datasets = ds.list_datasets()
+    options = ([_WORKSPACE] if datasets else []) + [_UPLOAD, "Sample table"]
+    mode_key = f"{key_prefix}_mode"
+    if st.session_state.get(mode_key) not in options:
+        st.session_state.pop(mode_key, None)
+    mode = st.segmented_control(
+        f"{label} source", options=options, default=options[0], key=mode_key, label_visibility="collapsed",
+    ) or options[0]
+
+    dataset = None
+    if mode == _WORKSPACE:
+        dataset = st.selectbox("Dataset", datasets, key=f"{key_prefix}_dataset")
+    elif mode == _UPLOAD:
+        dataset = _upload_to_workspace(key_prefix, label)
+    if dataset is None:
+        return sample_df
+    cols = ds.numeric_columns(dataset)
+    df = ds.get_dataset(dataset)["df"]
+    return df[cols].apply(pd.to_numeric, errors="coerce")
+
+
+def workspace_sidebar_status() -> None:
+    """Show which datasets are loaded, in the sidebar."""
+    datasets = ds.list_datasets()
+    if not datasets:
+        st.caption(":material/upload_file: No data uploaded yet. Start on the **Data** page.")
+        return
+    issues = sum(int((ds.get_dataset(n)["report"]["Status"] == "Issues").any()) for n in datasets)
+    st.caption(f":material/check_circle: {len(datasets)} dataset(s) loaded" + (f" · {issues} with issues" if issues else ""))
+    for n in datasets:
+        st.caption(f"• {n}")
 
 
 def generate_sample_data(kind: str, n: int) -> np.ndarray:

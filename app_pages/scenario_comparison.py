@@ -4,7 +4,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from des_toolkit.dashboard.ui import PALETTE, load_series_widget, style_plotly_fig
+from des_toolkit.dashboard.ui import PALETTE, load_series_widget, load_table_widget, style_plotly_fig
 from des_toolkit.output_analysis import MultiScenarioComparison, PairedTTest
 
 st.title("Scenario comparison")
@@ -74,18 +74,15 @@ if mode == "Two Scenarios (Paired t-test)":
 
 else:
     with st.container(border=True):
-        st.caption("Upload a CSV where each column is a scenario (rows = replications), or edit the sample table below.")
-        f = st.file_uploader("Upload multi-scenario CSV (optional)", type=["csv"], key="multi_csv")
-        if f is not None:
-            df_in = pd.read_csv(f)
-        else:
-            df_in = pd.DataFrame({
-                "Baseline": [12.3, 11.8, 13.1, 12.5, 11.9, 12.7, 12.0, 13.3, 11.5, 12.8],
-                "Scenario_1": [10.8, 10.2, 11.4, 10.9, 10.5, 11.1, 10.6, 11.8, 10.1, 11.2],
-                "Scenario_2": [9.1, 8.5, 9.8, 8.9, 9.3, 8.7, 9.0, 10.1, 8.4, 9.2],
-                "Scenario_3": [8.4, 8.0, 8.9, 8.3, 8.6, 8.1, 8.5, 9.2, 7.9, 8.7],
-            })
-        df_edited = st.data_editor(df_in, num_rows="dynamic", width="stretch", key="multi_editor")
+        st.caption("Use a table where each column is a scenario and each row is a replication. You can edit it below.")
+        sample_df = pd.DataFrame({
+            "Baseline": [12.3, 11.8, 13.1, 12.5, 11.9, 12.7, 12.0, 13.3, 11.5, 12.8],
+            "Scenario_1": [10.8, 10.2, 11.4, 10.9, 10.5, 11.1, 10.6, 11.8, 10.1, 11.2],
+            "Scenario_2": [9.1, 8.5, 9.8, 8.9, 9.3, 8.7, 9.0, 10.1, 8.4, 9.2],
+            "Scenario_3": [8.4, 8.0, 8.9, 8.3, 8.6, 8.1, 8.5, 9.2, 7.9, 8.7],
+        })
+        df_in = load_table_widget("multi", sample_df, label="Multi-scenario table")
+        df_edited = st.data_editor(df_in, num_rows="dynamic", width="stretch", key=f"multi_editor_{abs(hash((tuple(df_in.columns), len(df_in)))) }")
         c1, c2 = st.columns(2)
         baseline_col = c1.selectbox("Baseline scenario", list(df_edited.columns))
         confidence_m = c2.select_slider("Confidence level", [0.90, 0.95, 0.99], value=0.95, key="multi_conf")
